@@ -7,6 +7,20 @@ root=${FAKE_APT_ROOT:?}
 case "$command" in
     sudo)
         printf '%s\n' "$*" >> "$root/calls"
+        case "$1" in
+            mktemp) exec /usr/bin/mktemp -d "$root/privado-XXXXXXXX" ;;
+            install) exec /usr/bin/install "${@:2}" ;;
+            chmod) exec /usr/bin/chmod "${@:2}" ;;
+            rmdir) exec /usr/bin/rmdir "${@:2}" ;;
+            sha256sum)
+                if [[ ${FAKE_DEB_STAGED_MISMATCH:-0} == 1 ]]; then
+                    printf '0  %s\n' "$last"
+                else
+                    awk '/\.deb SHA256:/{sub(/^SHA256:/,"",$2); hash=$2} END {print hash}' "$root/downloads"
+                fi
+                exit 0
+                ;;
+        esac
         exec "$@"
         ;;
     dpkg-query)
@@ -53,6 +67,10 @@ case "$command" in
         fi
         ;;
     apt-cache)
+        if [[ ${FAKE_APT_READ_ONLY:-0} == 1 && ( " $* " != *' --no-generate '* || " $* " != *' policy '* ) ]]; then
+            printf '%s\n' "$*" >> "$root/cache-mutations"
+            exit 97
+        fi
         if [[ " $* " == *' show '* ]]; then
             printf 'Installed-Size: 2048\n'
             exit 0

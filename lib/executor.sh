@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 
+declare -A reviewed_privileged_steps=()
+
 plan_show() {
     local dry_run=$1 step rc status step_detail verification_failed=0
     plan_requires_privilege=0
+    reviewed_privileged_steps=()
     printf '\nPlano de execução\n'
     if (( dry_run )); then
         printf 'Modo de simulação. As etapas pendentes podem depender das anteriores.\n'
@@ -19,6 +22,7 @@ plan_show() {
         printf '  %s [%s] %s%s\n' "$step" "$status" "${step_description[$step]}" "${step_detail:+ — $step_detail}"
         if (( rc == 1 && ${step_privileged[$step]:-0} )); then
             plan_requires_privilege=1
+            reviewed_privileged_steps[$step]=1
         fi
     done
     if (( verification_failed )); then
@@ -64,6 +68,11 @@ execute_steps() {
         case "$rc" in
             0) ;;
             1)
+                if [[ ${step_privileged[$step]:-0} == 1 ]] &&
+                    [[ ${packages_authorized:-0} != 1 || ! ${reviewed_privileged_steps[$step]+reviewed} ]]; then
+                    run_failure "$step" 'alteração administrativa fora da prévia aprovada; revise o plano' 1
+                    return 1
+                fi
                 "${step_apply[$step]}" "$step" ||
                     { rc=$?; run_failure "$step" 'falha na aplicação' "$rc"; return 1; }
                 "${step_check[$step]}" "$step" ||

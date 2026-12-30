@@ -58,3 +58,9 @@ Em aplicativos, o download e a verificação do artefato precedem a aplicação.
 - Alterar o estado de uma etapa concluída e verificar que a retomada aplica a correção.
 - Simular checkpoint inválido, execução simultânea e falha de gravação. Conferir o diagnóstico e a preservação do último estado válido.
 - Executar `--dry-run --resume` e confirmar que o checkpoint e os logs persistentes permanecem intactos.
+
+## Ponto de retomada do desenvolvimento da v0.6.0
+
+- A revisão dos checkpoints continua na versão 4 para planos de estação. As revisões 1, 2 e 3 continuam válidas para as seleções anteriores.
+- ShellCheck e 59 testes Bats passaram no Ubuntu WSL. O rastreamento da simulação cobriu o plano completo, a retomada e a prévia com Gum. Os achados e os critérios de liberação estão no [relatório](auditoria-v060.md).
+- A próxima validação começa em uma VM Pop!_OS com snapshot limpo e continua no Lenovo seguindo o [guia de migração](migracao-pop-os.md). Registre a revisão ensaiada e mantenha as cópias verificadas antes de qualquer formatação.

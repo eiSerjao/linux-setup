@@ -21,6 +21,8 @@ declare -A apt_vendor_file=(
     [brave]='/etc/apt/sources.list.d/brave-browser-release.sources'
 )
 apt_indices_current=0
+apt_sources_file=/etc/apt/sources.list
+apt_sources_dir=/etc/apt/sources.list.d
 
 apt_installed_version() {
     local info
@@ -74,23 +76,97 @@ apt_official_candidate() {
 }
 
 apt_cache_local() {
-    LC_ALL=C apt-cache -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= "$@" 2>/dev/null
+    local -a sources=(-o "Dir::Etc::sourcelist=$apt_sources_file" -o "Dir::Etc::sourceparts=$apt_sources_dir")
+    if (( ${dry_run:-0} )); then
+        # "show" pode descomprimir listas em arquivos anônimos, mesmo sem gravar o cache.
+        [[ $1 == policy ]] || return 1
+        APT_CONFIG=/dev/null LC_ALL=C apt-cache "${sources[@]}" --no-generate "$@" 2>/dev/null
+    else
+        APT_CONFIG=/dev/null LC_ALL=C apt-cache "${sources[@]}" -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= "$@" 2>/dev/null
+    fi
+}
+
+apt_sources_require_signatures() {
+    local file rc
+    for file in "$apt_sources_file" "$apt_sources_dir/"*.list "$apt_sources_dir/"*.sources; do
+        [[ -f $file ]] || continue
+        rc=0
+        LC_ALL=C awk '
+            function close_stanza() {
+                if (weak && !disabled) unsafe = 1
+                weak = disabled = 0
+            }
+            {
+                line = tolower($0)
+                if (FILENAME ~ /\.sources$/) {
+                    if (line ~ /^[[:space:]]*$/) close_stanza()
+                    if (line ~ /^enabled:[[:space:]]*(no|false|off|0)[[:space:]]*$/) disabled = 1
+                    if (line ~ /^(trusted|allow-insecure|allow-weak|allow-downgrade-to-insecure):/ &&
+                        line !~ /:[[:space:]]*(no|false|off|0)[[:space:]]*$/) weak = 1
+                } else if (line ~ /^[[:space:]]*deb(-src)?[[:space:]]+\[/) {
+                    sub(/^[^[]*\[/, "", line)
+                    sub(/\].*$/, "", line)
+                    gsub(/[[:space:]]*=[[:space:]]*/, "=", line)
+                    count = split(line, options)
+                    for (i = 1; i <= count; i++)
+                        if (options[i] ~ /^(trusted|allow-insecure|allow-weak|allow-downgrade-to-insecure)=/ &&
+                            options[i] !~ /=(no|false|off|0)$/) unsafe = 1
+                }
+            }
+            END { close_stanza(); if (unsafe) exit 2 }
+        ' "$file" >/dev/null 2>&1 || rc=$?
+        if (( rc )); then
+            error 'Uma fonte APT está ilegível ou permite dispensar a verificação de assinaturas. Revise as fontes do sistema.'
+            return 1
+        fi
+    done
+}
+
+apt_require_authorization() {
+    if [[ ${packages_authorized:-0} != 1 ]]; then
+        error 'A operação APT exige a autorização administrativa do plano.'
+        return 1
+    fi
 }
 
 apt_refresh() {
+    apt_require_authorization || return
     if (( ! apt_indices_current )); then
-        sudo apt-get -o APT::Update::Error-Mode=any \
+        apt_sources_require_signatures || return
+        sudo env -u APT_CONFIG apt-get -o APT::Update::Error-Mode=any \
+            -o "Dir::Etc::sourcelist=$apt_sources_file" -o "Dir::Etc::sourceparts=$apt_sources_dir" \
             -o Acquire::AllowInsecureRepositories=false \
+            -o Acquire::AllowWeakRepositories=false \
             -o Acquire::AllowDowngradeToInsecureRepositories=false update || return
         apt_indices_current=1
     fi
 }
 
 apt_install_package() {
-    sudo env DEBIAN_FRONTEND=noninteractive apt-get \
-        -o APT::Get::AllowUnauthenticated=false -o Dpkg::Options::=--force-confold \
+    apt_require_authorization && apt_sources_require_signatures || return
+    sudo env -u APT_CONFIG DEBIAN_FRONTEND=noninteractive apt-get \
+        -o "Dir::Etc::sourcelist=$apt_sources_file" -o "Dir::Etc::sourceparts=$apt_sources_dir" \
+        -o APT::Get::AllowUnauthenticated=false -o Acquire::AllowInsecureRepositories=false \
+        -o Acquire::AllowWeakRepositories=false -o Acquire::AllowDowngradeToInsecureRepositories=false \
+        -o Dpkg::Options::=--force-confold \
         install -y --no-install-recommends --no-remove "$1"
 }
+
+apt_install_local_deb() (
+    local file=$1 expected=$2 work staged actual
+    apt_require_authorization || exit
+    work=$(sudo mktemp -d /tmp/linux-setup-deb.XXXXXXXX) || exit
+    staged=$work/${file##*/}
+    trap 'sudo rm -f -- "$staged"; sudo rmdir -- "$work"' EXIT
+    sudo install -m 0644 -- "$file" "$staged" || exit
+    actual=$(sudo sha256sum -- "$staged") || exit
+    if [[ ${actual%% *} != "$expected" ]]; then
+        error 'A cópia protegida do DEB não corresponde ao SHA-256 oficial.'
+        exit 1
+    fi
+    sudo chmod 0755 -- "$work" || exit
+    apt_install_package "$staged"
+)
 
 download_verified() {
     /usr/lib/apt/apt-helper -o Acquire::Retries=1 -o Acquire::https::Timeout=30 \
@@ -120,24 +196,41 @@ apt_vendor_source() {
 }
 
 apt_publish_source() {
-    local input=$1 target=$2 staged rc=0
+    local input=$1 target=$2 staged expected actual rc=0
+    apt_require_authorization || return
+    expected=$(sha256sum < "$input") || return
     staged=$(sudo mktemp /etc/apt/sources.list.d/.linux-setup.XXXXXXXX) || return
-    sudo install -m 0644 -- "$input" "$staged" && sudo ln -T -- "$staged" "$target" || rc=$?
+    if sudo install -m 0644 -- "$input" "$staged" &&
+        actual=$(sudo sha256sum -- "$staged") &&
+        [[ ${actual%% *} == "${expected%% *}" ]]; then
+        sudo ln -T -- "$staged" "$target" || rc=$?
+    else
+        error 'A cópia protegida da fonte APT não pôde ser conferida.'
+        rc=1
+    fi
     sudo rm -f -- "$staged" || { (( rc )) || rc=1; }
     return "$rc"
 }
 
 apt_prepare_vendor() {
-    local vendor=$1 uri indexes filename
+    local vendor=$1 uri indexes filename index prefix
+    apt_require_authorization && apt_sources_require_signatures || return
     uri=${apt_vendor_uri[$vendor]}
     filename=${apt_vendor_file[$vendor]}
     # O próprio APT expande a variável URI em cada registro.
     # shellcheck disable=SC2016
-    indexes=$(apt-get indextargets --no-release-info --format '$(URI)') || return
-    if [[ $vendor != dbeaver && $indexes == *"$uri/dists/stable/"* ||
-          $vendor == dbeaver && $indexes == *"$uri/Packages"* ]]; then
-        return 0
+    indexes=$(APT_CONFIG=/dev/null apt-get \
+        -o "Dir::Etc::sourcelist=$apt_sources_file" -o "Dir::Etc::sourceparts=$apt_sources_dir" \
+        indextargets --no-release-info --format '$(URI)') || return
+    prefix=$uri/dists/stable/
+    if [[ $vendor == dbeaver ]]; then
+        prefix=$uri/Packages
     fi
+    while IFS= read -r index; do
+        if [[ $index == "$prefix"* ]]; then
+            return 0
+        fi
+    done <<< "$indexes"
     if [[ -e $filename || -L $filename ]]; then
         error "A fonte existente em $filename foi preservada. Revise a configuração APT."
         return 1

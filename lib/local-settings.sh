@@ -40,8 +40,14 @@ settings_record() {
        ! -L $record/before-hash && -f $record/before-hash &&
        ! -L $record/before && $(< "$record/target") == "$target" ]] || return 1
     after=$(< "$record/after")
-    before=$(settings_hash "$record/before") || return 1
-    [[ $after =~ ^[0-9a-f]{64}$ && $before == "$(< "$record/before-hash")" ]] || return 1
+    before=$(< "$record/before-hash")
+    [[ $after =~ ^[0-9a-f]{64}$ ]] || return 1
+    if [[ $before == "$after" && ! -e $record/before ]]; then
+        # Uma seleção idêntica é registrada sem duplicar o conteúdo do usuário.
+        :
+    elif [[ $before != "$(settings_hash "$record/before")" ]]; then
+        return 1
+    fi
     printf '%s\n' "$record"
 }
 
@@ -53,14 +59,15 @@ settings_replace() {
         error 'O backup ou o destino mudou desde a confirmação. Revise a operação.'
         return 1
     fi
-    if [[ $before == "$expected" ]]; then
-        settings_verified[$key]=$expected
-        return 0
+    if [[ $before == "$expected" ]] && record=$(settings_record "$key" "$target") &&
+        [[ "$(< "$record/after")" == "$expected" ]]; then
+            settings_verified[$key]=$expected
+            return 0
     fi
 
     state_prepare_directory "$state_dir/backups" && state_prepare_directory "$base" || return
     record=$(mktemp -d -- "$base/backup-XXXXXXXX") || return
-    if [[ $before != ausente ]]; then
+    if [[ $before != ausente && $before != "$expected" ]]; then
         cat -- "$target" > "$record/before" || return
         actual=$(settings_hash "$record/before") || return
         [[ $actual == "$before" ]] || { error 'O destino mudou durante a cópia de segurança.'; return 1; }
@@ -69,19 +76,24 @@ settings_replace() {
         printf '%s\n' "$before" > "$record/before-hash" &&
         printf '%s\n' "$expected" > "$record/after" || return
 
-    mkdir -p -- "${target%/*}" || return
     atomic_write "$base/current" printf '%s\n' "${record##*/}" || return
+    if [[ $before == "$expected" ]]; then
+        settings_verified[$key]=$expected
+        return 0
+    fi
+    mkdir -p -- "${target%/*}" || return
     if ! settings_check_file "$target" || [[ $(settings_hash "$target") != "$before" ]]; then
         error 'O destino mudou antes da publicação. A cópia foi preservada.'
         return 1
     fi
-    atomic_write "$target" settings_copy_verified "$source" "$expected" || return
+    atomic_write "$target" settings_copy_verified "$source" "$expected" "$target" "$before" || return
     settings_verified[$key]=$expected
 }
 
 settings_copy_verified() {
     cat -- "$1" || return
-    [[ $(settings_hash "$temp_file") == "$2" ]]
+    [[ $(settings_hash "$temp_file") == "$2" ]] &&
+        settings_check_file "$3" && [[ $(settings_hash "$3") == "$4" ]]
 }
 
 settings_revert_check() {
@@ -99,7 +111,7 @@ settings_revert_check() {
         return 0
     fi
     current=$(settings_hash "$target") || return 2
-    before=$(settings_hash "$record/before") || return 2
+    before=$(< "$record/before-hash")
     if [[ $current == "$before" ]]; then
         step_detail='estado anterior já presente'
         return 0
@@ -128,14 +140,16 @@ settings_revert() {
         fi
     fi
     record=$(settings_record "$key" "$target") || return
-    before=$(settings_hash "$record/before") || return
-    if [[ $(settings_hash "$target") != "$(< "$record/after")" ]]; then
+    before=$(< "$record/before-hash")
+    local after
+    after=$(< "$record/after")
+    if [[ $(settings_hash "$target") != "$after" ]]; then
         error 'O destino mudou antes da reversão. A cópia foi preservada.'
         return 1
     fi
     if [[ $before == ausente ]]; then
         rm -- "$target"
     else
-        atomic_write "$target" settings_copy_verified "$record/before" "$before"
+        atomic_write "$target" settings_copy_verified "$record/before" "$before" "$target" "$after"
     fi
 }

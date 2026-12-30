@@ -49,7 +49,7 @@ run_terminal() {
     [[ $output == *"Uso:"* && $output == *"--dry-run"* && $output == *"--resume"* ]]
     run bash "$PROJECT_ROOT/install.sh" --version
     [ "$status" -eq 0 ]
-    [ "$output" = 'Linux Setup 0.5.0' ]
+    [ "$output" = 'Linux Setup 0.6.0' ]
     [ ! -e "$XDG_STATE_HOME" ]
 }
 
@@ -124,6 +124,7 @@ STUB
     ln -s /usr/bin/bash "$STUB_DIR/bash"
     ln -s /usr/bin/uname "$STUB_DIR/uname"
     ln -s /usr/bin/dirname "$STUB_DIR/dirname"
+    ln -s /usr/bin/realpath "$STUB_DIR/realpath"
     run run_terminal $'1\n' 'PATH="$STUB_DIR" exec bash "$PROJECT_ROOT/install.sh" --dry-run'
     [ "$status" -eq 0 ]
     [[ $output == *'Digite os números'*'demo/marcador'* ]]
@@ -319,13 +320,15 @@ setup_apt() {
     export FAKE_APT_ROOT="$BATS_TEST_TMPDIR/fake-apt"
     mkdir -p "$FAKE_APT_ROOT/installed" "$FAKE_APT_ROOT/sources"
     local command
-    for command in bash dirname uname stat flock mktemp mv mkdir rm awk sed readlink cat env script cp; do
+    for command in bash dirname uname stat flock mktemp mv mkdir rm awk sed readlink realpath cat env script cp cmp; do
         ln -s "/usr/bin/$command" "$STUB_DIR/$command"
     done
     for command in apt-cache apt-get dpkg-query sudo; do
         ln -s "$PROJECT_ROOT/tests/fake-apt.bash" "$STUB_DIR/$command"
     done
     cat > "$BATS_TEST_TMPDIR/apt-hook" <<'FIXTURE'
+apt_sources_file=$FAKE_APT_ROOT/sources.list
+apt_sources_dir=$FAKE_APT_ROOT/sources
 apt_vendor_file[vscode]=$FAKE_APT_ROOT/sources/vscode.sources
 apt_vendor_file[dbeaver]=$FAKE_APT_ROOT/sources/linux-setup-dbeaver.sources
 apt_download_key() {
@@ -554,7 +557,7 @@ FIXTURE
     [[ $output == *'app-chatgpt/instalacao [alteração prevista]'*'Linux Preview'*'Pop!_OS fora do suporte formal'* ]]
     [[ $output == *'app-resolve/instalacao [orientação oficial]'*'32 GB RAM'* ]]
     [[ $output == *'app-artcraft/instalacao'*'pacote ≈ 53 MiB instalado'* ]]
-    [[ $output == *'app-rclone/instalacao'*'pacote ≈ 2 MiB instalado, sem dependências'* ]]
+    [[ $output == *'app-rclone/instalacao'*'candidato local 1.0-1'* ]]
     [ ! -e "$XDG_STATE_HOME" ]
     [ ! -e "$XDG_DATA_HOME" ]
     [ ! -e "$FAKE_APT_ROOT/calls" ]
@@ -682,11 +685,16 @@ FIXTURE
     setup_apps
     mkdir -p "$XDG_DATA_HOME/flatpak/repo"
     local config="$XDG_DATA_HOME/flatpak/repo/config"
-    printf '%s\n' '[remote "flathub"]' 'url=https://dl.flathub.org/repo/'         'gpg-verify=false' > "$config"
+    printf '%s\n' '[remote "flathub"]' 'url=https://dl.flathub.org/repo/' \
+        'gpg-verify=true' 'gpg-verify-summary=true' 'gpg-verify=false' > "$config"
     PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --module app-discord
     [ "$status" -eq 1 ]
     [[ $output == *'configuração conflitante'* ]]
     grep -q '^gpg-verify=false$' "$config"
+    printf '%s\n' '[remote "flathub"]' 'url=https://dl.flathub.org/repo/' 'gpg-verify=true' > "$config"
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --module app-discord
+    [ "$status" -eq 1 ]
+    [[ $output == *'configuração conflitante'* ]]
     [ ! -e "$XDG_STATE_HOME" ]
     [ ! -e "$FAKE_APT_ROOT/calls" ]
     [ ! -e "$FAKE_APT_ROOT/downloads" ]
@@ -1009,4 +1017,149 @@ STUB
     [[ $output == *'app-rclone/instalacao'*'cosmic-tema/configuracao [orientação]'* ]]
     [ ! -e "$XDG_STATE_HOME" ]
     [ ! -e "$FAKE_APT_ROOT/calls" ]
+}
+
+@test "uma etapa administrativa nova após a prévia exige outra autorização" {
+    setup_apt
+    printf '2.53.0-1ubuntu1\n' > "$FAKE_APT_ROOT/installed/git"
+    cat >> "$APT_TEST_HOOK" <<'FIXTURE'
+ui_confirm() {
+    if [[ $1 == 'Autoriza sudo'* ]]; then
+        rm -- "$FAKE_APT_ROOT/installed/git"
+    fi
+}
+FIXTURE
+    PATH="$STUB_DIR" run run_pop '' --text --module dev-git --module dev-gh
+    [ "$status" -eq 1 ]
+    [[ $output == *'alteração administrativa fora da prévia aprovada'* ]]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+    grep -q $'^etapa\tdev-git/pacote\tpendente$' "$APP_STATE/checkpoint.tsv"
+}
+
+@test "APT rejeita fonte ativa com dispensa de assinatura e ignora a entrada desativada" {
+    setup_apt
+    printf '%s\n' 'deb [arch=amd64 trusted=yes] https://example.invalid/ubuntu resolute main' > "$FAKE_APT_ROOT/sources.list"
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --module dev-git
+    [ "$status" -eq 1 ]
+    [[ $output == *'dispensar a verificação de assinaturas'* ]]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+
+    rm "$FAKE_APT_ROOT/sources.list"
+    printf '%s\n' 'Types: deb' 'URIs: https://example.invalid/ubuntu' 'Suites: resolute' \
+        'Components: main' 'Allow-Insecure: true' > "$FAKE_APT_ROOT/sources/extra.sources"
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --resume
+    [ "$status" -eq 1 ]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+
+    printf 'Enabled: no\n' >> "$FAKE_APT_ROOT/sources/extra.sources"
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --resume
+    [ "$status" -eq 0 ]
+    grep -q 'git=2.53.0-1ubuntu1' "$FAKE_APT_ROOT/calls"
+}
+
+@test "DEB com hash divergente na cópia protegida não chega ao APT" {
+    setup_apps
+    export FAKE_DEB_STAGED_MISMATCH=1
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --module app-chatgpt
+    [ "$status" -eq 1 ]
+    [[ $output == *'cópia protegida do DEB não corresponde'* ]]
+    ! grep -q 'apt-get .* install ' "$FAKE_APT_ROOT/calls"
+    [ ! -e "$FAKE_APT_ROOT/installed/chatgpt" ]
+    [ "$(find "$FAKE_APT_ROOT" -maxdepth 1 -name 'privado-*' | wc -l)" -eq 0 ]
+    grep -q $'^etapa\tapp-chatgpt/instalacao\tpendente$' "$APP_STATE/checkpoint.tsv"
+}
+
+@test "estado e registros privados são recusados dentro do repositório mesmo na prévia" {
+    local private_path="$PROJECT_ROOT/.estado-auditoria-teste"
+    run env XDG_STATE_HOME="$private_path" bash "$PROJECT_ROOT/install.sh" --dry-run --module demo
+    [ "$status" -eq 1 ]
+    [[ $output == *'devem ficar fora do repositório'* ]]
+    [ ! -e "$private_path" ]
+}
+
+@test "migração de conteúdo idêntico retoma sem pedir novamente nem copiar dados privados" {
+    setup_workstation
+    local source="$BATS_TEST_TMPDIR/mesmo-arquivo"
+    printf 'CONTEUDO-PRIVADO-IDENTICO\n' > "$source"
+    cp "$source" "$HOME/.gitconfig"
+    PATH="$STUB_DIR" run run_pop "$(printf 's\n%s' "$source")"$'\n' --text --module mig-git
+    [ "$status" -eq 0 ]
+    [ "$(find "$APP_STATE/backups" -type f -name before | wc -l)" -eq 0 ]
+    ! grep -R -q 'CONTEUDO-PRIVADO-IDENTICO' "$APP_STATE/backups"
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --resume
+    [ "$status" -eq 0 ]
+    [[ $output == *'restauração anterior verificada'* && $output != *'arquivo de backup local (entrada'* ]]
+    cmp "$source" "$HOME/.gitconfig"
+}
+
+@test "edição durante a preparação da restauração não é sobrescrita" {
+    setup_workstation
+    local target="$HOME/.gitconfig"
+    export AUDIT_SOURCE="$BATS_TEST_TMPDIR/backup-edicao"
+    export AUDIT_TARGET="$target"
+    printf 'origem\n' > "$AUDIT_SOURCE"
+    printf 'antes\n' > "$target"
+    rm "$STUB_DIR/cat"
+    cat > "$STUB_DIR/cat" <<'STUB'
+#!/bin/bash
+/usr/bin/cat "$@" || exit
+if [[ "${!#}" == "$AUDIT_SOURCE" ]]; then
+    printf 'edição externa\n' > "$AUDIT_TARGET"
+fi
+STUB
+    chmod +x "$STUB_DIR/cat"
+    PATH="$STUB_DIR" run run_pop "$(printf 's\n%s\ns' "$AUDIT_SOURCE")"$'\n' --text --module mig-git
+    [ "$status" -eq 1 ]
+    [ "$(cat "$target")" = 'edição externa' ]
+    [ "$(cat "$APP_STATE/backups/git/"backup-*/before)" = 'antes' ]
+    grep -q $'^etapa\tmig-git/configuracao\tpendente$' "$APP_STATE/checkpoint.tsv"
+}
+
+@test "plano integrado aplica e retoma todos os perfis principais em um Pop simulado" {
+    setup_workstation
+    local fixture="$BATS_TEST_TMPDIR/config-integracao"
+    mkdir -p "$XDG_CONFIG_HOME/cosmic/com.system76.CosmicTerm/v1"
+    printf '"JetBrains Mono"\n' > "$XDG_CONFIG_HOME/cosmic/com.system76.CosmicTerm/v1/font_name"
+    printf '{}\n' > "$fixture"
+    cat > "$STUB_DIR/fwupdmgr" <<'STUB'
+#!/bin/bash
+[[ $* == '--no-metadata-check --no-unreported-check get-updates' ]] || exit 93
+exit 2
+STUB
+    chmod +x "$STUB_DIR/fwupdmgr"
+    local -a profiles=(--module demo-relatorio --module desenvolvimento --module produtividade --module criativos
+        --module multimidia --module comunicacao --module utilitarios --module homelab --module hl-alias
+        --module hardware --module hw-pavucontrol --module migracao --module cosmic --module cosmic-fira-code)
+    FAKE_APT_READ_ONLY=1 PATH="$STUB_DIR" run bash "$POP_FIXTURE" --dry-run "${profiles[@]}"
+    [ "$status" -eq 0 ]
+    [[ $output == *'candidato local 2.53.0-1ubuntu1'* ]]
+    [ ! -e "$XDG_STATE_HOME" ]
+    [ ! -e "$FAKE_APT_ROOT/cache-mutations" ]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+    [ ! -e "$FAKE_APT_ROOT/downloads" ]
+    [ ! -e "$FAKE_APT_ROOT/flatpak-calls" ]
+
+    local keys
+    keys=$(printf 's\ns\n%s\ns\n%s\ns\n%s\ns\n%s\ns\n192.0.2.10\noperador\n22\ns' \
+        "$fixture" "$fixture" "$fixture" "$fixture")
+    PATH="$STUB_DIR" run run_pop "$keys"$'\n' --text "${profiles[@]}"
+    [ "$status" -eq 0 ]
+    [[ $output == *'Plano concluído'* ]]
+    ! grep -q $'\tpendente$' "$APP_STATE/checkpoint.tsv"
+    grep -q $'^plano\t4$' "$APP_STATE/checkpoint.tsv"
+    grep -q $'^etapa\tdev-postgresql/pacote\tconcluida$' "$APP_STATE/checkpoint.tsv"
+    grep -q $'^etapa\tapp-chatgpt/instalacao\tconcluida$' "$APP_STATE/checkpoint.tsv"
+    grep -q $'^etapa\tcosmic-backup/configuracao\tconcluida$' "$APP_STATE/checkpoint.tsv"
+    [ "$(grep -c ' install .*rclone=' "$FAKE_APT_ROOT/calls")" -eq 1 ]
+
+    local apt_calls flatpak_calls downloads
+    apt_calls=$(cat "$FAKE_APT_ROOT/calls")
+    flatpak_calls=$(cat "$FAKE_APT_ROOT/flatpak-calls")
+    downloads=$(cat "$FAKE_APT_ROOT/downloads")
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --resume
+    [ "$status" -eq 0 ]
+    [[ $output == *'Plano concluído'* && $output != *'Autoriza sudo'* ]]
+    [ "$(cat "$FAKE_APT_ROOT/calls")" = "$apt_calls" ]
+    [ "$(cat "$FAKE_APT_ROOT/flatpak-calls")" = "$flatpak_calls" ]
+    [ "$(cat "$FAKE_APT_ROOT/downloads")" = "$downloads" ]
 }

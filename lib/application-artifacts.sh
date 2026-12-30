@@ -31,7 +31,7 @@ applications_install_deb() (
         exit 1
     fi
     apt_refresh || exit
-    apt_install_package "$deb"
+    apt_install_local_deb "$deb" "${app_artifact_hash[$app_id]}"
 )
 
 reaper_directory() {

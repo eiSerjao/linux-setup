@@ -43,6 +43,8 @@ Os métodos, as fontes e as limitações de cada item da v0.4.1 estão no [catá
 
 A origem dos clientes HomeLab e das ferramentas de áudio e personalização, os arquivos suportados e os critérios de teste nativo da v0.5 estão no [manual da estação](workstation.md).
 
+A v0.6 preserva os perfis existentes e consolida os critérios para homologação no [relatório de auditoria](auditoria-v060.md).
+
 ## Validação por ambiente
 
 | Ambiente | Verificações e evidências |

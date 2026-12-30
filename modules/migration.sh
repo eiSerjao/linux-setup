@@ -56,8 +56,8 @@ migration_file_apply() {
     fi
     expected=$(settings_hash "$source") || return
     if [[ $expected == "$before" ]]; then
-        settings_verified[$key]=$expected
-        return 0
+        settings_replace "$key" "$target" "$source" "$before" "$expected"
+        return
     fi
     if ! ui_confirm 'Aplicar o arquivo escolhido ao destino indicado e salvar uma cópia privada do arquivo anterior?'; then
         cancel

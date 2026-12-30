@@ -7,7 +7,7 @@
 | v0.3 | Ferramentas de desenvolvimento | Perfil com 20 opções, incluindo PostgreSQL, psql e DBeaver Community. Código testado no WSL com APT simulado. Instalação em VM pendente. |
 | v0.4 | Produtividade, multimídia e ArtCraft Launcher | 16 itens em cinco categorias. Integração e execução simulada no WSL. Instalação, abertura e reexecução em Pop!_OS nativo pendentes. |
 | v0.5 | HomeLab, hardware, migração e personalização do COSMIC | TUI e configurações locais testadas em ambiente simulado. Homologação nativa, incluindo AudioBox e COSMIC, pendente. |
-| v0.6 | Testes e validação | Perfil completo homologado em VM a partir de snapshot limpo, com evidências de simulação, instalação, reexecução e retomada. |
+| v0.6 | Auditoria e versão candidata | Correções de segurança, testes integrados e guia de migração. Homologação nativa registrada como pendente. |
 | v1.0 | Primeira versão oficial | Publicar a revisão homologada e usá-la na instalação definitiva no Lenovo IdeaPad após a formatação. |
 
 ## Tarefa 01 da v0.1
@@ -48,8 +48,6 @@ A v0.2 está pronta quando os dois menus selecionam o mesmo plano, a simulação
 2. Inspecionar hardware, firmware e áudio, oferecer pavucontrol e documentar a configuração e os testes da AudioBox no REAPER.
 3. Migrar arquivos locais escolhidos, orientar Brave Sync e Bitwarden e oferecer JetBrains Mono e cópia privada para ajustes pelas interfaces COSMIC.
 
-## Roteiro para a v0.6.0
+## Candidata v0.6.0
 
-1. Homologar em VM Pop!_OS 26.04 a aplicação, reexecução e retomada dos perfis de desenvolvimento, aplicativos e HomeLab. Conferir isolamento do servidor remoto e reaproveitamento de instalações existentes.
-2. Validar com arquivos de exemplo os fluxos de migração, recusa, reversão e cópia COSMIC. Revisar os resultados da suíte automatizada e registrar falhas reproduzíveis com o plano e o estado inicial.
-3. Validar no Lenovo o inventário real, a consulta de firmware sem atualização e a AudioBox em ALSA e PipeWire, com captura nos dois canais e medição de latência. Conferir tema, dock, atalhos e espaços de trabalho na sessão COSMIC.
+O [relatório de auditoria](auditoria-v060.md) documenta as correções, o ensaio integrado, os riscos residuais e os critérios da v1.0.0. O [guia de migração](migracao-pop-os.md) define os próximos ensaios em VM e no Lenovo, precedidos por backup verificado e testes em modo Demo.

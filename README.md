@@ -4,6 +4,8 @@ Instalador modular em Bash para configurar um **Pop!_OS 26.04 LTS com COSMIC** j
 
 ## Estado do projeto
 
+A **v0.6.0** é a candidata auditada, sem novidades no catálogo. Consulte o [relatório da auditoria](docs/auditoria-v060.md) para as correções, os testes pendentes e os critérios da v1.0.0. O [guia de migração](docs/migracao-pop-os.md) cobre backup, ISO, modo Demo, instalação e recuperação no Lenovo.
+
 A **v0.5.0** adiciona clientes HomeLab, inventário de hardware e áudio, restauração local de configurações com cópia de segurança e guias do COSMIC. O [manual da estação](docs/workstation.md) detalha os IDs, a migração e o ajuste da AudioBox USB 96 no REAPER.
 
 A **v0.4.1** automatiza a instalação do ChatGPT Desktop Linux Preview a partir do DEB x64 oficial da OpenAI. Dos 16 itens do catálogo, 15 têm instalação ou configuração automatizada. DaVinci Resolve gratuito permanece como orientação. O [catálogo de aplicativos](docs/applications.md) registra as fontes, as limitações no Pop!_OS com COSMIC e a instalação manual do ChatGPT.

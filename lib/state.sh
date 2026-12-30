@@ -8,14 +8,19 @@ log_file=
 temp_file=
 
 state_init() {
-    local state_home=${XDG_STATE_HOME:-${HOME:-}/.local/state}
+    local state_home=${XDG_STATE_HOME:-${HOME:-}/.local/state} physical
     if [[ $state_home != /* || ( -z ${XDG_STATE_HOME:-} && -z ${HOME:-} ) ]]; then
         error 'Defina HOME ou um caminho absoluto para XDG_STATE_HOME.'
         return 1
     fi
     state_dir=$state_home/linux-setup
+    physical=$(realpath -m -- "$state_dir") || return 1
+    if [[ $physical == "$PROJECT_DIR" || $physical == "$PROJECT_DIR/"* ]]; then
+        error 'O estado, os logs e as cópias privadas devem ficar fora do repositório.'
+        return 1
+    fi
     checkpoint_file=$state_dir/checkpoint.tsv
-    if [[ -L $state_dir || ( -e $state_dir && ! -d $state_dir ) ]]; then
+    if [[ -L $state_dir || ( -e $state_dir && ( ! -d $state_dir || ! -O $state_dir ) ) ]]; then
         error "Diretório de estado inválido: $state_dir."
         return 1
     fi
@@ -24,7 +29,7 @@ state_init() {
 state_read_checkpoint() {
     checkpoint_present=0
     checkpoint_data=
-    if [[ -L $checkpoint_file || ( -e $checkpoint_file && ! -f $checkpoint_file ) ]]; then
+    if [[ -L $checkpoint_file || ( -e $checkpoint_file && ( ! -f $checkpoint_file || ! -O $checkpoint_file ) ) ]]; then
         error 'O checkpoint precisa ser um arquivo regular.'
         return 1
     fi

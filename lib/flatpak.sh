@@ -16,13 +16,24 @@ flatpak_remote_state() {
     path=$(flatpak_installation_path "$1")
     [[ -r $path/repo/config ]] || return 1
     awk '
-        /^\[/ { within = ($0 == "[remote \"flathub\"]"); if (within) seen = 1 }
-        within && /^url=https:\/\/(dl\.)?flathub\.org\/repo\/?$/ { official = 1 }
-        within && /^gpg-verify=true$/ { verified = 1 }
-        within && /^(xa\.disable=true|gpg-verify-summary=false)$/ { invalid = 1 }
+        { sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, ""); sub(/[[:space:]]*=[[:space:]]*/, "=") }
+        /^\[/ { within = ($0 == "[remote \"flathub\"]"); if (within) seen++ }
+        within && /^url[[:space:]]*=/ {
+            urls++
+            if ($0 ~ /^url=https:\/\/(dl\.)?flathub\.org\/repo\/?$/) official = 1
+        }
+        within && /^gpg-verify[[:space:]]*=/ {
+            keys++
+            if ($0 == "gpg-verify=true") verified = 1
+        }
+        within && /^gpg-verify-summary[[:space:]]*=/ {
+            summaries++
+            if ($0 == "gpg-verify-summary=true") summary = 1
+        }
+        within && /^(metalink|contenturl)[[:space:]]*=|^xa\.disable[[:space:]]*=[[:space:]]*true$/ { invalid = 1 }
         END {
             if (!seen) exit 1
-            if (!official || !verified || invalid) exit 2
+            if (seen != 1 || urls != 1 || keys != 1 || summaries != 1 || !official || !verified || !summary || invalid) exit 2
         }
     ' "$path/repo/config"
 }
@@ -33,7 +44,10 @@ flatpak_installed() {
         path=$(flatpak_installation_path "$scope")
         for active in "$path/app/$app_id/x86_64/"*/active/metadata; do
             [[ -f $active ]] || continue
-            version=$(flatpak info "--$scope" --show-version "$app_id" 2>/dev/null) || version=
+            version=
+            if (( ! ${dry_run:-0} )); then
+                version=$(flatpak info "--$scope" --show-version "$app_id" 2>/dev/null) || version=
+            fi
             if [[ $version =~ ^[0-9][A-Za-z0-9.+:~_-]*$ ]]; then
                 printf 'Flatpak %s (%s)\n' "$version" "$scope"
             else

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
+set +x
 set -uo pipefail
 
-readonly LINUX_SETUP_VERSION=0.5.0
+readonly LINUX_SETUP_VERSION=0.6.0
 PROJECT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 readonly PROJECT_DIR
 # shellcheck source=lib/environment.sh
