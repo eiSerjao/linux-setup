@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-readonly LINUX_SETUP_VERSION=0.4.1
+readonly LINUX_SETUP_VERSION=0.5.0
 PROJECT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 readonly PROJECT_DIR
 # shellcheck source=lib/environment.sh
@@ -30,9 +30,10 @@ usage() {
         '' \
         'Perfis: demo, demo-relatorio e desenvolvimento.' \
         'Categorias: produtividade, criativos, multimidia, comunicacao e utilitarios.' \
+        'Outros perfis: homelab, hardware, migracao e cosmic.' \
         'Ferramentas e aplicativos individuais:'
     local id
-    for id in "${development_ids[@]}" "${application_ids[@]}"; do
+    for id in "${development_ids[@]}" "${application_ids[@]}" "${workstation_ids[@]}"; do
         printf '  %-20s %s\n' "$id" "${module_label[$id]}"
     done
     printf '%s\n' '' \
@@ -121,8 +122,8 @@ main() {
     fi
 
     environment_can_apply || return 1
-    if (( plan_has_development || plan_has_applications )) && [[ $architecture != x86_64 ]]; then
-        error 'Os perfis de desenvolvimento e aplicativos exigem x86_64 (amd64). Use --dry-run para revisar.'
+    if (( plan_has_development || plan_has_applications || plan_has_workstation )) && [[ $architecture != x86_64 ]]; then
+        error 'Este perfil exige x86_64 (amd64). Use --dry-run para revisar.'
         return 1
     fi
     if (( checkpoint_present && ! resume )); then

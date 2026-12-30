@@ -21,6 +21,8 @@ Planos com aplicativos usam revisão 3. A sequência armazena IDs `app-*/instala
 
 A v0.4.1 mantém a revisão 3 e o ID `app-chatgpt/instalacao`. Se um checkpoint da v0.4.0 registrou o ChatGPT como orientação exibida, a retomada verifica a instalação pelo estado local e apresenta a instalação como pendente quando o aplicativo está ausente. Uma falha na validação do DEB mantém a etapa pendente e exibe a alternativa manual da OpenAI.
 
+Na v0.5.0, planos com opções de estação usam revisão 4. Planos anteriores preservam suas revisões e IDs. O alias SSH e as restaurações pedem novamente os dados quando uma etapa ainda está pendente. Uma etapa de restauração concluída é verificada pela cópia privada correspondente. O checkpoint guarda somente as etapas, sem endereços SSH, caminhos dos arquivos de origem ou conteúdo de configuração.
+
 Em uma execução real confirmada, o instalador mantém um bloqueio exclusivo por usuário enquanto lê, executa e atualiza o estado. Grava o plano antes da primeira alteração. Cada atualização é escrita em um arquivo temporário no mesmo diretório e publicada com uma substituição atômica. Se a gravação falhar, a execução para com o último checkpoint válido. O diretório, o checkpoint e os logs têm permissões restritas ao usuário.
 
 ## Retomada
@@ -41,6 +43,13 @@ Em aplicativos, o download e a verificação do artefato precedem a aplicação.
 - ShellCheck e os 39 testes Bats concluídos no Ubuntu WSL. A suíte cobre simulação, seleção, falha de download, deduplicação e retomada. Os checkpoints das versões anteriores continuam no formato original.
 - Categoria Criativos conferida com Gum real. O índice APT do Brave, o descritor do Flathub e os hashes dos arquivos oficiais de ArtCraft Launcher e REAPER foram conferidos em ambientes temporários. O Obsidian foi conferido pelos metadados oficiais e exercitado com download simulado.
 - A homologação dos aplicativos no Pop!_OS nativo com COSMIC e no hardware Lenovo está pendente. Siga o [roteiro de validação](applications.md).
+
+## Ponto de retomada do desenvolvimento da v0.5.0
+
+- Catálogo HomeLab, inventário de hardware, migração local e guias COSMIC integrados à TUI. A configuração do cliente SSH e as restaurações têm cópia privada em `linux-setup/backups/`.
+- A referência `current` de uma restauração aponta à cópia anterior e ao estado esperado do destino. Uma interrupção antes da publicação deixa o arquivo anterior intacto. Ao retomar, a etapa pode pedir o backup local de novo. A reversão preserva edições posteriores e exige confirmação.
+- ShellCheck e 52 testes Bats passaram no Ubuntu WSL. A prévia HomeLab também foi conferida com Gum real, preservando o estado.
+- Diagnóstico físico, captura e latência da AudioBox, consulta ao fwupd e ajustes COSMIC permanecem pendentes no Lenovo ou em VM conforme o [manual da estação](workstation.md).
 
 ## Cenários de validação
 

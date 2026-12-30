@@ -23,6 +23,8 @@ declare -A step_information=()
 source "$PROJECT_DIR/modules/development.sh"
 # shellcheck source=modules/applications.sh
 source "$PROJECT_DIR/modules/applications.sh"
+# shellcheck source=modules/workstation.sh
+source "$PROJECT_DIR/modules/workstation.sh"
 
 catalog_visit() {
     local id=$1 dependency
@@ -50,6 +52,7 @@ catalog_plan() {
     local -A selected=() visited=()
     plan_modules=()
     plan_steps=()
+    plan_has_workstation=0
 
     for id in "$@"; do
         if [[ ! $id =~ ^[a-z][a-z0-9-]*$ || ! ${module_label[$id]+existe} ]]; then
@@ -62,6 +65,9 @@ catalog_plan() {
     for id in "${module_ids[@]}"; do
         if [[ ${selected[$id]+existe} ]]; then
             plan_modules+=("$id")
+            if [[ ${workstation_labels[$id]+existe} ]]; then
+                plan_has_workstation=1
+            fi
             catalog_visit "$id" || return
         fi
     done

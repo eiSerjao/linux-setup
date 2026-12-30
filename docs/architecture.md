@@ -14,6 +14,8 @@ O instalador é uma TUI em Bash com Gum. A interface coleta as escolhas e aprese
 | `lib/apt.sh` | Ler o estado de dpkg e o cache APT, validar candidatos oficiais e preparar as fontes assinadas necessárias. |
 | `lib/flatpak.sh` | Inspecionar instalações locais, verificar a configuração do remoto e preparar Flathub por usuário. |
 | `lib/application-artifacts.sh` | Conferir artefatos DEB oficiais e preparar o REAPER portátil e seu atalho. |
+| `modules/workstation.sh` | Integrar as opções HomeLab, hardware, migração e COSMIC ao catálogo, ao APT e ao executor. |
+| `lib/local-settings.sh` | Verificar, copiar, publicar e reverter arquivos de configuração individuais em escopo de usuário. |
 | `tests/` | Manter testes Bats com terminais, ambiente de teste e falhas controladas. |
 | `.github/workflows/ci.yml` | Executar ShellCheck e Bats em Ubuntu. |
 
@@ -57,3 +59,11 @@ As categorias expandem para IDs individuais pelo catálogo comum. Um aplicativo 
 Brave usa seu repositório APT estável com chave conferida e restrita ao repositório. Os pacotes DEB do ChatGPT Desktop, Obsidian e ArtCraft Launcher usam builds oficiais fixados. Antes do APT, o instalador confere SHA-256, nome, versão e arquitetura do pacote. O próprio DEB do ChatGPT configura a fonte assinada da OpenAI para atualizações conforme as regras do pacote. O REAPER é publicado em um diretório versionado no estado do usuário, com um atalho de terminal separado. Flatpak, o remoto Flathub e o REAPER rodam no escopo do usuário, exceto a instalação do próprio pacote APT `flatpak` quando necessário.
 
 DaVinci Resolve é um passo informativo. Uma seleção composta só por ele termina após a orientação, sem abrir log ou checkpoint. Se aparecer em um plano com instalações, o registro indica que a orientação foi exibida. O aplicativo exige um usuário normal para aplicar mudanças e controla `sudo` apenas na etapa administrativa confirmada.
+
+## Estação de trabalho
+
+Os clientes HomeLab, pavucontrol e JetBrains Mono usam o executor APT já existente. O catálogo aponta a escolha HomeLab de rclone à etapa original do aplicativo. O inventário lê `/proc`, `/sys` e o estado local da sessão. A consulta `fwupdmgr get-updates` usa somente metadados locais e roda após a confirmação no ambiente nativo.
+
+O alias SSH e as restaurações de arquivo pedem os dados durante a execução, sem registrá-los no checkpoint ou no log. O instalador confirma novamente cada alteração de arquivo, grava uma cópia privada e publica a versão nova por substituição atômica. A reversão verifica se o conteúdo atual ainda é o que foi aplicado, preservando edições feitas posteriormente.
+
+O COSMIC é personalizado pelas interfaces oficiais. O instalador pode instalar a fonte JetBrains Mono e copiar a configuração de usuário antes dos ajustes. O retorno de um snapshot COSMIC completo é guiado fora da sessão gráfica. [Manual da estação](workstation.md)

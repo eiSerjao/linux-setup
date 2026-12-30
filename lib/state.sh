@@ -37,7 +37,10 @@ state_read_checkpoint() {
 
 checkpoint_header() {
     local revision=1 profile=demonstracao
-    if (( plan_has_applications )); then
+    if (( plan_has_workstation )); then
+        revision=4
+        profile=estacao
+    elif (( plan_has_applications )); then
         revision=3
         profile=aplicativos
     elif (( plan_has_development )); then

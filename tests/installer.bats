@@ -49,7 +49,7 @@ run_terminal() {
     [[ $output == *"Uso:"* && $output == *"--dry-run"* && $output == *"--resume"* ]]
     run bash "$PROJECT_ROOT/install.sh" --version
     [ "$status" -eq 0 ]
-    [ "$output" = 'Linux Setup 0.4.1' ]
+    [ "$output" = 'Linux Setup 0.5.0' ]
     [ ! -e "$XDG_STATE_HOME" ]
 }
 
@@ -788,4 +788,225 @@ STUB
     ! grep -q 'vlc=' "$FAKE_APT_ROOT/calls"
     grep -q $'^plano\t3$' "$APP_STATE/checkpoint.tsv"
     grep -q $'^etapa\tapp-chatgpt/instalacao\tconcluida$' "$APP_STATE/checkpoint.tsv"
+}
+
+setup_workstation() {
+    setup_apps
+    export XDG_CONFIG_HOME="$HOME/.config"
+    export PROBE_ROOT="$BATS_TEST_TMPDIR/inventario"
+    mkdir -p "$XDG_CONFIG_HOME" "$PROBE_ROOT/sys" "$PROBE_ROOT/proc"
+    local command
+    for command in realpath sha256sum diff grep readlink timeout lsblk; do
+        [[ -e "$STUB_DIR/$command" ]] || ln -s "/usr/bin/$command" "$STUB_DIR/$command"
+    done
+    cat >> "$APT_TEST_HOOK" <<'FIXTURE'
+hardware_sys_root=$PROBE_ROOT/sys
+hardware_proc_root=$PROBE_ROOT/proc
+FIXTURE
+}
+
+@test "HomeLab reusa o rclone existente e resolve apenas pacotes dos clientes" {
+    setup_workstation
+    printf '1.60.1-1\n' > "$FAKE_APT_ROOT/installed/rclone"
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --module homelab
+    [ "$status" -eq 0 ]
+    [[ $output == *'rclone 1.60.1-1 (dpkg)'* ]]
+    for package in openssh-client rsync smbclient sshfs remmina wakeonlan; do
+        grep -q "install .* $package=" "$FAKE_APT_ROOT/calls"
+    done
+    ! grep -Eq ' (rclone|openssh-server|samba)=' "$FAKE_APT_ROOT/calls"
+    [ ! -e "$HOME/.ssh/config" ]
+    grep -q $'^plano\t4$' "$APP_STATE/checkpoint.tsv"
+}
+
+@test "alias HomeLab preserva verificações SSH e reverte a configuração com cópia privada" {
+    setup_workstation
+    mkdir "$HOME/.ssh"
+    local original=$BATS_TEST_TMPDIR/original-ssh
+    printf 'Host *\n    StrictHostKeyChecking yes\n    UserKnownHostsFile ~/.ssh/known_hosts\n' > "$original"
+    cp "$original" "$HOME/.ssh/config"
+    printf '1:10.2p1-2\n' > "$FAKE_APT_ROOT/installed/openssh-client"
+    cat > "$STUB_DIR/ssh" <<'STUB'
+#!/bin/bash
+printf 'conexão indevida\n' > "$FAKE_APT_ROOT/ssh-called"
+exit 99
+STUB
+    chmod +x "$STUB_DIR/ssh"
+
+    PATH="$STUB_DIR" run run_pop $'s\nhost-exclusivo.invalid\nusuario-teste\n2222\ns\n' --text --module hl-alias
+    [ "$status" -eq 0 ]
+    grep -q '^Host homelab$' "$HOME/.ssh/config"
+    grep -q '^    Port 2222$' "$HOME/.ssh/config"
+    grep -q '^    StrictHostKeyChecking yes$' "$HOME/.ssh/config"
+    cmp "$original" "$APP_STATE/backups/ssh/"backup-*/before
+    [ "$(stat -c '%a' "$HOME/.ssh/config")" = 600 ]
+    ! grep -Eq 'host-exclusivo|usuario-teste' "$APP_STATE/checkpoint.tsv" "$APP_STATE"/logs/*.log
+    [ ! -e "$FAKE_APT_ROOT/ssh-called" ]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --resume
+    [ "$status" -eq 0 ]
+    [[ $output == *'entrada homelab existente preservada'* ]]
+    [ "$(find "$APP_STATE/backups/ssh" -name before | wc -l)" -eq 1 ]
+
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --module undo-ssh
+    [ "$status" -eq 0 ]
+    cmp "$original" "$HOME/.ssh/config"
+}
+
+@test "alias HomeLab rejeita diretivas inseridas no endereço e retoma sem configurar servidor" {
+    setup_workstation
+    printf '1:10.2p1-2\n' > "$FAKE_APT_ROOT/installed/openssh-client"
+    PATH="$STUB_DIR" run run_pop $'s\nhost.org ProxyCommand=unsafe\noperador\n22\n' --text --module hl-alias
+    [ "$status" -eq 1 ]
+    [[ $output == *'Endereço, usuário ou porta SSH inválidos'* ]]
+    [ ! -e "$HOME/.ssh/config" ]
+    grep -q $'^etapa\thl-alias/configuracao\tpendente$' "$APP_STATE/checkpoint.tsv"
+    PATH="$STUB_DIR" run run_pop $'s\n192.0.2.12\noperador\n\ns\n' --text --resume
+    [ "$status" -eq 0 ]
+    grep -q '^    Port 22$' "$HOME/.ssh/config"
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+}
+
+@test "alias SSH com Include pede revisão manual e preserva o arquivo existente" {
+    setup_workstation
+    mkdir "$HOME/.ssh"
+    printf 'Include ~/.ssh/conf.d/*\n' > "$HOME/.ssh/config"
+    PATH="$STUB_DIR" run bash "$POP_FIXTURE" --dry-run --module hl-alias
+    [ "$status" -eq 1 ]
+    [[ $output == *'Include ou Match requer revisão manual'* ]]
+    [ "$(cat "$HOME/.ssh/config")" = 'Include ~/.ssh/conf.d/*' ]
+    [ ! -e "$XDG_STATE_HOME" ]
+}
+
+@test "diagnóstico de AudioBox e COSMIC no dry-run não solicita arquivo, rede ou gravação" {
+    setup_workstation
+    local usb="$PROBE_ROOT/sys/bus/usb/devices/1-1"
+    mkdir -p "$usb" "$usb:1.0" "$PROBE_ROOT/proc/asound"
+    printf '194f\n' > "$usb/idVendor"
+    printf '0302\n' > "$usb/idProduct"
+    printf 'AudioBox USB 96\n' > "$usb/product"
+    printf '01\n' > "$usb:1.0/bInterfaceClass"
+    ln -s '/mock/drivers/snd-usb-audio' "$usb:1.0/driver"
+    printf 'AudioBox (placa de teste)\n' > "$PROBE_ROOT/proc/asound/cards"
+    PATH="$STUB_DIR" run bash "$POP_FIXTURE" --dry-run --module hardware --module migracao --module cosmic
+    [ "$status" -eq 0 ]
+    [[ $output == *'AudioBox USB 96 (194f:0302), driver snd-usb-audio'* ]]
+    [[ $output == *'Brave Sync'*'pedir um arquivo de backup local'* ]]
+    [[ $output == *'COSMIC > Área de trabalho > Aparência'* ]]
+    [ ! -e "$XDG_STATE_HOME" ]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+    [ ! -e "$FAKE_APT_ROOT/downloads" ]
+}
+
+@test "consulta de firmware usa o modo de leitura e pode ser retomada após falha" {
+    setup_workstation
+    cat > "$STUB_DIR/fwupdmgr" <<'STUB'
+#!/bin/bash
+printf '%s\n' "$*" >> "$FAKE_APT_ROOT/firmware"
+[[ $* == '--no-metadata-check --no-unreported-check get-updates' ]] || exit 93
+exit "${FAKE_FW_STATUS:-2}"
+STUB
+    chmod +x "$STUB_DIR/fwupdmgr"
+    PATH="$STUB_DIR" run bash "$POP_FIXTURE" --dry-run --module hw-firmware
+    [ "$status" -eq 0 ]
+    [ ! -e "$FAKE_APT_ROOT/firmware" ]
+    export FAKE_FW_STATUS=42
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --module hw-firmware
+    [ "$status" -eq 1 ]
+    grep -q $'^etapa\thw-firmware/configuracao\tpendente$' "$APP_STATE/checkpoint.tsv"
+    unset FAKE_FW_STATUS
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --resume
+    [ "$status" -eq 0 ]
+    grep -q $'^etapa\thw-firmware/configuracao\tconcluida$' "$APP_STATE/checkpoint.tsv"
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+}
+
+@test "migração copia Git e rclone sem expor dados e reaproveita checkpoints completos" {
+    setup_workstation
+    local git_source="$BATS_TEST_TMPDIR/backup git" rclone_source="$BATS_TEST_TMPDIR/backup rclone"
+    printf '[user]\nname = CONFIG-PRIVADA-TESTE\n' > "$git_source"
+    printf '[remote]\ntoken = CONFIG-PRIVADA-TESTE\n' > "$rclone_source"
+    printf '# anterior\n' > "$HOME/.gitconfig"
+    PATH="$STUB_DIR" run run_pop "$(printf 's\n%s\ns\n%s\ns' "$git_source" "$rclone_source")"$'\n' \
+        --text --module mig-git --module mig-rclone
+    [ "$status" -eq 0 ]
+    cmp "$git_source" "$HOME/.gitconfig"
+    cmp "$rclone_source" "$XDG_CONFIG_HOME/rclone/rclone.conf"
+    [ "$(stat -c '%a' "$XDG_CONFIG_HOME/rclone/rclone.conf")" = 600 ]
+    ! grep -Eq 'CONFIG-PRIVADA-TESTE|backup git|backup rclone' "$APP_STATE/checkpoint.tsv" "$APP_STATE"/logs/*.log
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --resume
+    [ "$status" -eq 0 ]
+    [[ $output == *'restauração anterior verificada'* ]]
+    [[ $output != *'Caminho absoluto'* ]]
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --module undo-rclone
+    [ "$status" -eq 0 ]
+    [ ! -e "$XDG_CONFIG_HOME/rclone/rclone.conf" ]
+}
+
+@test "falha de publicação no VS Code preserva original e permite retomar" {
+    setup_workstation
+    local target="$XDG_CONFIG_HOME/Code/User/settings.json"
+    local source="$BATS_TEST_TMPDIR/config-vscode.json"
+    mkdir -p "${target%/*}"
+    printf '{"editor.fontSize": 12}\n' > "$target"
+    printf '{"editor.fontSize": 14}\n' > "$source"
+    rm "$STUB_DIR/mv"
+    cat > "$STUB_DIR/mv" <<'STUB'
+#!/bin/bash
+if [[ "${!#}" == */settings.json ]]; then
+    exit 43
+fi
+exec /usr/bin/mv "$@"
+STUB
+    chmod +x "$STUB_DIR/mv"
+    PATH="$STUB_DIR" run run_pop "$(printf 's\n%s\ns' "$source")"$'\n' --text --module mig-vscode
+    [ "$status" -eq 1 ]
+    [[ $output == *'código 43'* ]]
+    grep -q '12' "$target"
+    grep -q $'^etapa\tmig-vscode/configuracao\tpendente$' "$APP_STATE/checkpoint.tsv"
+    rm "$STUB_DIR/mv"
+    ln -s /usr/bin/mv "$STUB_DIR/mv"
+    PATH="$STUB_DIR" run run_pop "$(printf 's\n%s\ns' "$source")"$'\n' --text --resume
+    [ "$status" -eq 0 ]
+    cmp "$source" "$target"
+    printf '{"editor.fontSize": 15}\n' > "$target"
+    PATH="$STUB_DIR" run bash "$POP_FIXTURE" --dry-run --module undo-vscode
+    [ "$status" -eq 1 ]
+    [[ $output == *'configuração alterada após a aplicação'* ]]
+    grep -q '15' "$target"
+}
+
+@test "cópia COSMIC preserva a árvore ativa e não repete snapshot de conteúdo idêntico" {
+    setup_workstation
+    mkdir -p "$XDG_CONFIG_HOME/cosmic/com.system76.CosmicTerm/v1"
+    local live="$XDG_CONFIG_HOME/cosmic/com.system76.CosmicTerm/v1/font_name"
+    printf '"JetBrains Mono"\n' > "$live"
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --module cosmic-backup
+    [ "$status" -eq 0 ]
+    local record
+    record=$(cat "$APP_STATE/backups/cosmic/current")
+    cmp "$live" "$APP_STATE/backups/cosmic/$record/preferences/com.system76.CosmicTerm/v1/font_name"
+    [ "$(stat -c '%a' "$APP_STATE/backups/cosmic/$record")" = 700 ]
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --resume
+    [ "$status" -eq 0 ]
+    [[ $output == *'cópia COSMIC atualizada'* ]]
+    [ "$(cat "$APP_STATE/backups/cosmic/current")" = "$record" ]
+    [ "$(find "$APP_STATE/backups/cosmic" -type d -name 'backup-*' | wc -l)" -eq 1 ]
+}
+
+@test "Gum apresenta opções dos quatro módulos da estação" {
+    setup_workstation
+    cat > "$STUB_DIR/gum" <<'STUB'
+#!/bin/bash
+[[ $1 == choose && $* == *':hl-alias'* && $* == *':hw-audio'* &&
+   $* == *':mig-brave-html'* && $* == *':cosmic-backup'* ]] || exit 91
+printf '%s\n' hl-rclone cosmic-tema
+STUB
+    chmod +x "$STUB_DIR/gum"
+    PATH="$STUB_DIR" run run_terminal '' 'exec bash "$POP_FIXTURE" --dry-run'
+    [ "$status" -eq 0 ]
+    [[ $output == *'app-rclone/instalacao'*'cosmic-tema/configuracao [orientação]'* ]]
+    [ ! -e "$XDG_STATE_HOME" ]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
 }

@@ -20,6 +20,9 @@ O Linux Setup automatiza a configuração de um Pop!_OS 26.04 LTS com COSMIC já
 | Aplicativos | Selecionar os 16 itens individualmente ou em cinco categorias. Listar método, candidato local quando conhecido, dependências e tamanho instalado do pacote ou tamanho do download, com o recorte da estimativa. |
 | Deduplicação | Reutilizar aplicativos encontrados via dpkg, Flatpak do usuário ou do sistema, Snap reconhecido ou binário disponível. Mostrar a versão se o gerenciador local a fornecer. Para um executável externo sem metadados, registrar presença sem executá-lo para descobrir a versão. |
 | Aplicações especiais | Usar somente o launcher oficial da ArtCraft e o arquivo oficial x86_64 do REAPER. Exibir instruções para DaVinci Resolve gratuito e a situação do ChatGPT Desktop quando o alvo estiver fora dos canais oficiais. |
+| HomeLab | Instalar clientes localmente e reutilizar rclone. Coletar, confirmar e salvar o alias SSH apenas no cliente. Preservar a verificação de chaves e as configurações do servidor. |
+| Hardware e áudio | Ler o inventário local e orientar testes da AudioBox USB 96 com ALSA e PipeWire. A consulta de firmware é somente informativa. O pavucontrol é opcional. |
+| Migração e COSMIC | Solicitar backups pessoais apenas na execução de uma restauração escolhida. Fazer cópia privada antes de substituir arquivos e permitir reversão protegida contra edições posteriores. Ajustes de aparência, dock, espaços e atalhos seguem as interfaces oficiais. |
 
 ## Fontes de desenvolvimento
 
@@ -37,6 +40,8 @@ O Linux Setup automatiza a configuração de um Pop!_OS 26.04 LTS com COSMIC já
 O instalador confere a origem e a série dos candidatos selecionados. APT resolve as dependências usando as fontes e a política já configuradas no sistema. Para novas fontes de VS Code e DBeaver, o instalador confere o SHA-256 fixado da chave pública baixada e limita o uso dessa chave ao respectivo repositório com `Signed-By`. APT verifica os índices assinados e a integridade dos pacotes associados.
 
 Os métodos, as fontes e as limitações de cada item da v0.4.1 estão no [catálogo de aplicativos](applications.md).
+
+A origem dos clientes HomeLab e das ferramentas de áudio e personalização, os arquivos suportados e os critérios de teste nativo da v0.5 estão no [manual da estação](workstation.md).
 
 ## Validação por ambiente
 
