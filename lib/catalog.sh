@@ -17,6 +17,9 @@ declare -A module_steps=(
 
 # shellcheck source=modules/demo.sh
 source "$PROJECT_DIR/modules/demo.sh"
+declare -A step_privileged=()
+# shellcheck source=modules/development.sh
+source "$PROJECT_DIR/modules/development.sh"
 
 catalog_visit() {
     local id=$1 dependency
@@ -63,4 +66,11 @@ catalog_plan() {
         error 'Selecione pelo menos um módulo.'
         return 1
     fi
+    plan_has_development=0
+    for id in "${plan_steps[@]}"; do
+        if [[ ${step_privileged[$id]:-0} == 1 ]]; then
+            plan_has_development=1
+            break
+        fi
+    done
 }

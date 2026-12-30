@@ -9,6 +9,8 @@ O instalador é uma TUI em Bash com Gum. A interface coleta as escolhas e aprese
 | `install.sh` | Interpretar argumentos, verificar o ambiente, montar o plano e coordenar a execução. |
 | `lib/` | Implementar os menus Gum e textual, o catálogo, o executor, os logs e a persistência dos checkpoints. |
 | `modules/demo.sh` | Verificar e aplicar as etapas dos módulos `demo` e `demo-relatorio`. |
+| `modules/development.sh` | Declarar 20 ferramentas selecionáveis, suas dependências, inspeção local e instalação. O perfil `desenvolvimento` agrega as ferramentas. |
+| `lib/apt.sh` | Ler o estado de dpkg e o cache APT, validar candidatos oficiais e preparar as fontes assinadas necessárias. |
 | `tests/` | Manter testes Bats com terminais, ambiente de teste e falhas controladas. |
 | `.github/workflows/ci.yml` | Executar ShellCheck e Bats em Ubuntu. |
 
@@ -36,3 +38,11 @@ Sem terminal interativo, use `--help`, `--version` ou uma simulação com seleç
 5. Verificar cada etapa imediatamente antes de aplicá-la. Se a condição já está satisfeita, registrar a conclusão. Caso contrário, aplicar a mudança por meio do executor comum, verificar o resultado e só então atualizar o checkpoint. A primeira falha encerra o plano e informa como retomá-lo.
 
 Em `--dry-run`, o fluxo termina após o planejamento e as verificações locais. Ele pode ler o checkpoint existente, exibe as ações previstas e envia os diagnósticos ao terminal. A execução real grava um log por invocação em `${XDG_STATE_HOME:-$HOME/.local/state}/linux-setup/logs/`, com data e hora, módulo, etapa, resultado e código da operação quando aplicável. Registre informações suficientes para identificar a falha e omita credenciais, tokens e outros dados sensíveis. Consulte [Checkpoints](checkpoints.md) para o contrato de persistência.
+
+## Desenvolvimento
+
+O perfil aceita aplicação em Pop!_OS 26.04 nativo com COSMIC e arquitetura `x86_64`. A prévia consulta o banco local do dpkg e o cache do APT com a gravação de cache desativada. Binários externos conhecidos são reconhecidos pelo caminho ou por metadados locais quando disponíveis. Binários do Windows acessíveis pelo PATH do WSL ficam fora da prévia para o Linux nativo. Quando a versão externa não pode ser identificada localmente, a TUI informa essa condição. Para Node.js, .NET e Docker, instalações externas que exigem verificação manual geram um diagnóstico antes de qualquer aplicação.
+
+Depois da revisão, uma segunda confirmação autoriza as operações APT. A primeira instalação pendente atualiza os índices. Uma fonte de fornecedor é preparada apenas quando uma ferramenta selecionada precisa dela e o índice da fonte ainda não está configurado. O instalador publica o arquivo Deb822 com a chave embutida sem substituir arquivos existentes. Em seguida, atualiza os índices, seleciona um candidato oficial e instala a versão resolvida sem recomendações ou remoções automáticas. A verificação pós-instalação lê a versão registrada no dpkg antes de salvar o checkpoint.
+
+O escopo de aplicação cobre pacotes e fontes APT necessários. A configuração de contas, grupos, credenciais, extensões e bancos de aplicação fica a cargo do usuário. Saídas brutas de APT ficam no terminal. O log do projeto registra o resultado, os códigos de falha e as versões detectadas.

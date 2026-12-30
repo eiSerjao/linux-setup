@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | v0.1 | Documentação e arquitetura | Seis documentos revisados, arquitetura definida e v0.2 planejada. |
 | v0.2 | Instalador principal e menu interativo | Ponto de entrada Bash, TUI Gum, menu textual, simulação, logs, retomada e CI verificados com um módulo de demonstração. |
-| v0.3 | Ferramentas de desenvolvimento | Módulos de desenvolvimento configurados a partir de fontes oficiais e verificados em VM. |
+| v0.3 | Ferramentas de desenvolvimento | Perfil com 20 opções, incluindo PostgreSQL, psql e DBeaver Community. Código testado no WSL com APT simulado. Instalação em VM pendente. |
 | v0.4 | Produtividade, multimídia e ArtCraft Launcher | Módulos adicionados ao catálogo e verificados quanto a instalação, abertura e reexecução. |
 | v0.5 | HomeLab e personalização do COSMIC | Módulos aplicados e verificados numa sessão COSMIC em VM. |
 | v0.6 | Testes e validação | Perfil completo homologado em VM a partir de snapshot limpo, com evidências de simulação, instalação, reexecução e retomada. |
@@ -25,8 +25,8 @@
 
 A v0.2 está pronta quando os dois menus selecionam o mesmo plano, a simulação deixa intactos o estado de teste e o checkpoint, duas aplicações seguidas preservam o mesmo resultado e uma falha controlada pode ser retomada. ShellCheck e Bats devem passar na CI. Os módulos de uso real entram a partir da v0.3.
 
-## Proposta para a v0.3
+## Escopo da v0.3.0
 
-1. Definir um perfil inicial de desenvolvimento com Git e ferramentas básicas de compilação. Registrar origem oficial e versão resolvida dos pacotes.
-2. Implementar a verificação local de cada dependência e isolar as operações de APT que exigem privilégios. Preservar simulação e retomada nas novas etapas.
-3. Cobrir falhas de pacotes e reexecução com Bats. Validar o perfil novo em uma VM Pop!_OS com COSMIC a partir de um snapshot limpo.
+1. Integrar as 20 ferramentas como escolhas individuais e como perfil completo, com versões locais e fontes oficiais exibidas no plano.
+2. Aplicar somente etapas pendentes após autorização explícita, com fontes assinadas, logs de versão e retomada por ferramenta.
+3. Validar em Pop!_OS 26.04 com COSMIC a partir de um snapshot limpo. Confirmar a instalação independente de psql, a abertura dos aplicativos gráficos, a reexecução e a retomada após falha de rede.

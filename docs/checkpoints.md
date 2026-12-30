@@ -15,6 +15,8 @@ O estado fica em `${XDG_STATE_HOME:-$HOME/.local/state}/linux-setup/checkpoint.t
 | Configuração do plano | Conferir se o perfil e os parâmetros que afetam as etapas correspondem ao plano salvo, sem armazenar segredos. |
 | Etapas verificadas | Registrar cada etapa como `pendente` ou `concluida`. As etapas concluídas formam uma sequência contínua desde o início do plano. |
 
+O esquema continua na versão 1. Os planos de demonstração da v0.2 continuam com revisão 1 e podem ser retomados. Planos que incluem desenvolvimento usam revisão 2 e registram a seleção e a ordem resolvida das ferramentas, inclusive PostgreSQL, psql e DBeaver quando selecionados. Cada ferramenta ocupa uma etapa `dev-*/pacote`.
+
 Em uma execução real confirmada, o instalador mantém um bloqueio exclusivo por usuário enquanto lê, executa e atualiza o estado. Grava o plano antes da primeira alteração. Cada atualização é escrita em um arquivo temporário no mesmo diretório e publicada com uma substituição atômica. Se a gravação falhar, a execução para com o último checkpoint válido. O diretório, o checkpoint e os logs têm permissões restritas ao usuário.
 
 ## Retomada
@@ -24,6 +26,8 @@ Em uma execução real confirmada, o instalador mantém um bloqueio exclusivo po
 3. Revalidar as etapas na ordem salva. Quando o estado desejado já estiver presente, seguir para a próxima etapa. Quando houver alteração pendente, aplicar a operação de forma idempotente e só registrar conclusão após a verificação.
 
 Se uma interrupção ocorrer após aplicar uma mudança e antes de salvar o checkpoint, a próxima execução detecta a mudança pela verificação local. A retomada continua a partir do estado atual e pode reaplicar operações necessárias. A simulação apenas consulta o estado e envia a prévia ao terminal.
+
+Para um pacote pendente, a retomada verifica novamente a instalação local e resolve um candidato oficial a partir do APT. Se a fonte assinada do fornecedor já havia sido publicada antes da interrupção, ela é reaproveitada. Uma etapa de desenvolvimento conclui quando a verificação confirma a instalação compatível. A versão detectada aparece no log da execução, enquanto o checkpoint guarda o progresso e os identificadores da seleção.
 
 ## Cenários de validação
 

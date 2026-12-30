@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+set -eu
+
+command=${0##*/}
+last=${!#}
+root=${FAKE_APT_ROOT:?}
+case "$command" in
+    sudo)
+        printf '%s\n' "$*" >> "$root/calls"
+        exec "$@"
+        ;;
+    dpkg-query)
+        if [[ $last == *'*' ]]; then
+            for file in "$root"/installed/$last; do
+                [[ -f $file ]] || continue
+                printf '%s\tinstall ok installed\t%s\n' "${file##*/}" "$(< "$file")"
+            done
+        else
+            [[ -f $root/installed/$last ]] || exit 1
+            printf 'install ok installed\t%s\n' "$(< "$root/installed/$last")"
+        fi
+        ;;
+    apt-get)
+        if [[ " $* " == *' indextargets '* ]]; then
+            if [[ -f $root/sources/vscode.sources ]]; then
+                printf '%s\n' 'https://packages.microsoft.com/repos/code/dists/stable/main/binary-amd64/Packages'
+            fi
+            if [[ -f $root/sources/linux-setup-dbeaver.sources ]]; then
+                printf '%s\n' 'https://dbeaver.io/debs/dbeaver-ce/Packages'
+            fi
+        elif [[ $last == update ]]; then
+            exit "${FAKE_APT_UPDATE_STATUS:-0}"
+        elif [[ " $* " == *' install '* ]]; then
+            package=${last%%=*}
+            version=${last#*=}
+            [[ $package != "${FAKE_APT_INSTALL_FAIL:-}" ]] || exit 43
+            if [[ $package == postgresql ]]; then
+                printf '%s\n' 18.6-1ubuntu1 > "$root/installed/postgresql-18"
+                printf '%s\n' 18.6-1ubuntu1 > "$root/installed/postgresql-client-18"
+            fi
+            printf '%s\n' "$version" > "$root/installed/$package"
+        else
+            exit 95
+        fi
+        ;;
+    apt-cache)
+        source='http://archive.ubuntu.com/ubuntu resolute/main amd64'
+        case "$last" in
+            git) version=2.53.0-1ubuntu1 ;;
+            gh) version=2.46.0-4 ;;
+            nodejs) version=22.22.3-1ubuntu1 ;;
+            npm) version=9.2.0-1 ;;
+            postgresql|postgresql-client) version=18+290ubuntu1 ;;
+            code)
+                [[ -f $root/sources/vscode.sources ]] || exit 1
+                version=1.113.0-1
+                source='https://packages.microsoft.com/repos/code stable/main amd64'
+                ;;
+            dbeaver-ce)
+                [[ -f $root/sources/linux-setup-dbeaver.sources ]] || exit 1
+                version=26.2.5
+                source='https://dbeaver.io/debs/dbeaver-ce'
+                ;;
+            *) version=1.0-1 ;;
+        esac
+        if [[ $last == "${FAKE_APT_MISSING:-}" ]]; then
+            printf '%s:\n  Candidate: (none)\n' "$last"
+            exit 0
+        fi
+        if [[ $last == "${FAKE_APT_FOREIGN:-}" ]]; then
+            source='https://example.invalid/ubuntu resolute/main amd64'
+        fi
+        printf '%s:\n  Candidate: %s\n  Version table:\n     %s 500\n        500 %s Packages\n' \
+            "$last" "$version" "$version" "$source"
+        ;;
+    *) exit 96 ;;
+esac

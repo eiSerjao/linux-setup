@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-readonly CHECKPOINT_SCHEMA=1 PLAN_REVISION=1
+readonly CHECKPOINT_SCHEMA=1
 checkpoint_present=0
 checkpoint_data=
 completed_count=0
@@ -36,9 +36,14 @@ state_read_checkpoint() {
 }
 
 checkpoint_header() {
-    printf 'esquema\t%s\nplano\t%s\nambiente\t%s:%s:%s:%s:%s\nperfil\tdemonstracao\n' \
-        "$CHECKPOINT_SCHEMA" "$PLAN_REVISION" "$machine_id" "$distro_id" "$distro_version" \
-        "$architecture" "$wsl"
+    local revision=1 profile=demonstracao
+    if (( plan_has_development )); then
+        revision=2
+        profile=desenvolvimento
+    fi
+    printf 'esquema\t%s\nplano\t%s\nambiente\t%s:%s:%s:%s:%s\nperfil\t%s\n' \
+        "$CHECKPOINT_SCHEMA" "$revision" "$machine_id" "$distro_id" "$distro_version" \
+        "$architecture" "$wsl" "$profile"
 }
 
 checkpoint_load() {
@@ -50,18 +55,17 @@ checkpoint_load() {
     fi
 
     mapfile -t lines < <(printf '%s\n' "$checkpoint_data")
+    while [[ ${lines[$index]:-} == modulo$'\t'* ]]; do
+        saved_modules+=("${lines[$index]#*$'\t'}")
+        (( index += 1 ))
+    done
+    catalog_plan "${saved_modules[@]}" || return 1
     mapfile -t header < <(checkpoint_header)
     if [[ ${lines[0]:-} != "${header[0]}" || ${lines[1]:-} != "${header[1]}" ||
           ${lines[2]:-} != "${header[2]}" || ${lines[3]:-} != "${header[3]}" ]]; then
         error 'Checkpoint incompatível com o esquema, o plano ou o ambiente atual.'
         return 1
     fi
-
-    while [[ ${lines[$index]:-} == modulo$'\t'* ]]; do
-        saved_modules+=("${lines[$index]#*$'\t'}")
-        (( index += 1 ))
-    done
-    catalog_plan "${saved_modules[@]}" || return 1
     if [[ ${saved_modules[*]} != "${plan_modules[*]}" ]]; then
         error 'Seleção inválida no checkpoint.'
         return 1
@@ -159,7 +163,7 @@ log_open() {
 }
 
 log_event() {
-    local module=$1 step=$2 result=$3 code=$4
-    printf '%(%Y-%m-%dT%H:%M:%S%z)T\t%s\t%s\t%s\t%s\n' \
-        -1 "$module" "$step" "$result" "$code" >> "$log_file"
+    local module=$1 step=$2 result=$3 code=$4 detail=${5:-}
+    printf '%(%Y-%m-%dT%H:%M:%S%z)T\t%s\t%s\t%s\t%s%s\n' \
+        -1 "$module" "$step" "$result" "$code" "${detail:+$'\t'$detail}" >> "$log_file"
 }

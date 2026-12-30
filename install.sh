@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-readonly LINUX_SETUP_VERSION=0.2.0
+readonly LINUX_SETUP_VERSION=0.3.0
 PROJECT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 readonly PROJECT_DIR
 # shellcheck source=lib/environment.sh
 source "$PROJECT_DIR/lib/environment.sh"
+# shellcheck source=lib/apt.sh
+source "$PROJECT_DIR/lib/apt.sh"
 # shellcheck source=lib/catalog.sh
 source "$PROJECT_DIR/lib/catalog.sh"
 # shellcheck source=lib/ui.sh
@@ -26,7 +28,13 @@ usage() {
         '  --module ID   Selecionar um módulo (opção repetível)' \
         '  --resume      Retomar o plano salvo' \
         '' \
-        'Módulos: demo e demo-relatorio.' \
+        'Perfis: demo, demo-relatorio e desenvolvimento.' \
+        'Ferramentas individuais:'
+    local id
+    for id in "${development_ids[@]}"; do
+        printf '  %-20s %s\n' "$id" "${module_label[$id]}"
+    done
+    printf '%s\n' '' \
         'Sem terminal interativo, use --dry-run com --module ou --resume.'
 }
 
@@ -39,7 +47,7 @@ cancel() {
 }
 
 main() {
-    local dry_run=0 force_text=0 resume=0 action rc
+    local dry_run=0 force_text=0 resume=0 action rc packages_authorized=0
     local -a requested=()
     while (( $# )); do
         case "$1" in
@@ -108,12 +116,21 @@ main() {
     fi
 
     environment_can_apply || return 1
+    if (( plan_has_development )) && [[ $architecture != x86_64 ]]; then
+        error 'O perfil de desenvolvimento desta versão requer x86_64 (amd64). Use --dry-run para revisar.'
+        return 1
+    fi
     if (( checkpoint_present && ! resume )); then
         ui_confirm 'Substituir o checkpoint existente pelo novo plano e executar?' ||
             { rc=$?; ui_selection_failed "$rc"; return $?; }
     else
         ui_confirm 'Executar o plano acima?' ||
             { rc=$?; ui_selection_failed "$rc"; return $?; }
+    fi
+    if (( plan_requires_privilege )); then
+        ui_confirm 'Autoriza sudo para atualizar índices APT, configurar as fontes oficiais necessárias e instalar os pacotes previstos?' ||
+            { rc=$?; ui_selection_failed "$rc"; return $?; }
+        packages_authorized=1
     fi
     apply_plan "$reviewed_presence" "$reviewed_data" "$resume"
 }

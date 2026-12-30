@@ -1,20 +1,25 @@
 #!/usr/bin/env bash
 
 plan_show() {
-    local dry_run=$1 step rc status verification_failed=0
+    local dry_run=$1 step rc status step_detail verification_failed=0
+    plan_requires_privilege=0
     printf '\nPlano de execução\n'
     if (( dry_run )); then
         printf 'Modo de simulação. As etapas pendentes podem depender das anteriores.\n'
     fi
     for step in "${plan_steps[@]}"; do
         rc=0
+        step_detail=
         "${step_check[$step]}" "$step" || rc=$?
         case "$rc" in
             0) status='já atendida' ;;
             1) status='alteração prevista' ;;
             *) status="falha na verificação (código $rc)"; verification_failed=1 ;;
         esac
-        printf '  %s [%s] %s\n' "$step" "$status" "${step_description[$step]}"
+        printf '  %s [%s] %s%s\n' "$step" "$status" "${step_description[$step]}" "${step_detail:+ — $step_detail}"
+        if (( rc == 1 && ${step_privileged[$step]:-0} )); then
+            plan_requires_privilege=1
+        fi
     done
     if (( verification_failed )); then
         error 'Revise as falhas de verificação antes de executar o plano.'
@@ -37,17 +42,18 @@ checkpoint_save() {
 }
 
 record_step() {
-    local step=$1 result=$2 rc
-    log_event "${step%/*}" "${step#*/}" "$result" 0 ||
+    local step=$1 result=$2 detail=$3 rc
+    log_event "${step%/*}" "${step#*/}" "$result" 0 "$detail" ||
         { rc=$?; run_failure "$step" 'falha ao escrever o log' "$rc"; return 1; }
-    printf '  %s [%s]\n' "$step" "$result"
+    printf '  %s [%s]%s\n' "$step" "$result" "${detail:+ $detail}"
 }
 
 execute_steps() {
-    local index step rc result
+    local index step rc result step_detail
     for index in "${!plan_steps[@]}"; do
         step=${plan_steps[$index]}
         rc=0
+        step_detail=
         "${step_check[$step]}" "$step" || rc=$?
         if (( rc && index < completed_count )); then
             completed_count=$index
@@ -64,14 +70,20 @@ execute_steps() {
                     { rc=$?; run_failure "$step" 'falha na verificação do resultado' "$rc"; return 1; }
                 result='concluída'
                 ;;
-            *) run_failure "$step" 'falha na verificação' "$rc"; return 1 ;;
+            *)
+                if [[ -n $step_detail ]]; then
+                    error "$step_detail"
+                fi
+                run_failure "$step" 'falha na verificação' "$rc"
+                return 1
+                ;;
         esac
 
         if (( index >= completed_count )); then
             completed_count=$(( index + 1 ))
             checkpoint_save "$step" || return
         fi
-        record_step "$step" "$result" || return
+        record_step "$step" "$result" "$step_detail" || return
     done
 }
 

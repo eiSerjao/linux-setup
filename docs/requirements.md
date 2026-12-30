@@ -1,6 +1,6 @@
 # Requisitos
 
-O Linux Setup automatiza a configuração de um Pop!_OS 26.04 LTS com COSMIC já instalado. A formatação, o particionamento e a instalação do sistema operacional ficam fora do escopo do instalador. O núcleo da v0.2.0 aplica apenas os módulos de demonstração.
+O Linux Setup automatiza a configuração de um Pop!_OS 26.04 LTS com COSMIC já instalado. A formatação, o particionamento e a instalação do sistema operacional ficam fora do escopo do instalador. O alvo definitivo do perfil de desenvolvimento é o Lenovo IdeaPad Slim 3 15IRH10, Intel Core i5-13420H, arquitetura `x86_64`, em uma instalação nativa do sistema.
 
 ## Requisitos do instalador
 
@@ -15,6 +15,23 @@ O Linux Setup automatiza a configuração de um Pop!_OS 26.04 LTS com COSMIC já
 | Checkpoints | O instalador grava cada etapa concluída após verificar o resultado. `--resume` revisita o plano salvo, revalida o progresso e reaplica as etapas que ainda precisam de alteração. |
 | Origem e integridade | Dependências usam os repositórios oficiais da distribuição ou canais oficiais do fornecedor. Artefatos baixados diretamente são verificados com assinatura ou checksum oficial publicado antes do uso. Se a verificação falhar ou estiver indisponível, a etapa falha. |
 | Reprodutibilidade | O mesmo perfil gera um plano com ordem estável. Registre as versões resolvidas e fixe versões de artefatos diretos. Para pacotes dependentes do estado de um repositório, registre as versões efetivamente instaladas. |
+| Desenvolvimento | Permitir selecionar qualquer ferramenta separadamente ou montar o perfil completo. Exibir as versões registradas no gerenciador local, as instalações externas reconhecidas, as fontes oficiais e a ação prevista para cada ferramenta. |
+| Privilégios e configuração | Confirmar o plano e pedir autorização explícita para operações APT. Conservar configurações pessoais e arquivos APT existentes. Instalar somente etapas pendentes e dependências requeridas pelo APT. Manter credenciais fora dos logs e dos checkpoints. |
+
+## Fontes de desenvolvimento
+
+| Ferramentas | Pacotes e origem |
+| --- | --- |
+| Git, GitHub CLI, Build Essential | `git`, `gh`, `build-essential` nos índices oficiais de Pop!_OS/Ubuntu 26.04 (Resolute). |
+| .NET, Node.js e npm | `dotnet-sdk-10.0`, `nodejs` e `npm` nos mesmos índices. A linha do Node.js empacotada em Resolute é a 22 LTS. Instalações compatíveis das linhas 22, 24 e 26 detectadas localmente são aceitas pela v0.3.0. [Microsoft Learn](https://learn.microsoft.com/dotnet/core/install/linux-ubuntu-install) · [Calendário Node.js](https://github.com/nodejs/Release) |
+| Python, pip e venv | `python3`, `python3-pip`, `python3-venv` em Resolute. |
+| Docker Engine e Compose | `docker.io` e `docker-compose-v2` em Resolute. Instalações existentes de Docker CE com o plugin Compose são reaproveitadas. [Arquivo Ubuntu](https://packages.ubuntu.com/resolute/docker.io) · [Compose v2](https://packages.ubuntu.com/resolute/docker-compose-v2) |
+| ShellCheck, Bats, curl, wget e jq | `shellcheck`, `bats`, `curl`, `wget`, `jq` em Resolute. |
+| PostgreSQL e psql | `postgresql` e `postgresql-client` em Resolute. A instalação do servidor pode trazer o cliente como dependência. Selecionar psql sozinho requer apenas o cliente e suas dependências. [Pacotes de banco de dados de Resolute](https://packages.ubuntu.com/en/resolute/database/) |
+| VS Code Stable | `code` no repositório APT estável da Microsoft. [VS Code para Linux](https://code.visualstudio.com/docs/setup/linux) |
+| DBeaver Community | `dbeaver-ce` no repositório APT de DBeaver Community. [Instalação oficial do DBeaver](https://dbeaver.io/download/?arch=x86_64&os=linux&start=) |
+
+O instalador confere a origem e a série dos candidatos selecionados. APT resolve as dependências usando as fontes e a política já configuradas no sistema. Para novas fontes de VS Code e DBeaver, o instalador confere o SHA-256 fixado da chave pública baixada e limita o uso dessa chave ao respectivo repositório com `Signed-By`. APT verifica os índices assinados e a integridade dos pacotes associados.
 
 ## Validação por ambiente
 
