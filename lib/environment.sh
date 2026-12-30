@@ -44,3 +44,15 @@ environment_can_apply() {
         return 1
     fi
 }
+
+environment_command_path() {
+    local path resolved
+    path=$(type -P "$1") || return 1
+    if (( wsl )); then
+        resolved=$(readlink -f -- "$path") || return 1
+        case "$resolved" in
+            /mnt/[a-z]/*|/mnt/wsl/*) return 1 ;;
+        esac
+    fi
+    printf '%s\n' "$path"
+}

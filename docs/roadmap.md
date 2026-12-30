@@ -5,7 +5,7 @@
 | v0.1 | Documentação e arquitetura | Seis documentos revisados, arquitetura definida e v0.2 planejada. |
 | v0.2 | Instalador principal e menu interativo | Ponto de entrada Bash, TUI Gum, menu textual, simulação, logs, retomada e CI verificados com um módulo de demonstração. |
 | v0.3 | Ferramentas de desenvolvimento | Perfil com 20 opções, incluindo PostgreSQL, psql e DBeaver Community. Código testado no WSL com APT simulado. Instalação em VM pendente. |
-| v0.4 | Produtividade, multimídia e ArtCraft Launcher | Módulos adicionados ao catálogo e verificados quanto a instalação, abertura e reexecução. |
+| v0.4 | Produtividade, multimídia e ArtCraft Launcher | 16 itens em cinco categorias. Integração e execução simulada no WSL. Instalação, abertura e reexecução em Pop!_OS nativo pendentes. |
 | v0.5 | HomeLab e personalização do COSMIC | Módulos aplicados e verificados numa sessão COSMIC em VM. |
 | v0.6 | Testes e validação | Perfil completo homologado em VM a partir de snapshot limpo, com evidências de simulação, instalação, reexecução e retomada. |
 | v1.0 | Primeira versão oficial | Publicar a revisão homologada e usá-la na instalação definitiva no Lenovo IdeaPad após a formatação. |
@@ -30,3 +30,20 @@ A v0.2 está pronta quando os dois menus selecionam o mesmo plano, a simulação
 1. Integrar as 20 ferramentas como escolhas individuais e como perfil completo, com versões locais e fontes oficiais exibidas no plano.
 2. Aplicar somente etapas pendentes após autorização explícita, com fontes assinadas, logs de versão e retomada por ferramenta.
 3. Validar em Pop!_OS 26.04 com COSMIC a partir de um snapshot limpo. Confirmar a instalação independente de psql, a abertura dos aplicativos gráficos, a reexecução e a retomada após falha de rede.
+
+## Escopo da v0.4.0
+
+- Automatizar instalações por APT oficial, DEB verificado, Flathub ou arquivo portátil verificado. Informar a situação oficial de ChatGPT Desktop e DaVinci Resolve gratuito no catálogo.
+- Preservar a seleção, a verificação local e os checkpoints da v0.3.0. Validar duplicatas, dependências e recuperação no WSL.
+- Homologar os aplicativos em Pop!_OS 26.04 com COSMIC e validar áudio, vídeo e aceleração na Intel UHD do Lenovo.
+
+## Correção da v0.4.1
+
+- Instalação do DEB x64 oficial do ChatGPT Desktop Linux Preview com versão e SHA-256 fixados a partir do índice assinado da OpenAI.
+- Orientação manual em caso de falha na validação do DEB. Instalação no Pop!_OS nativo, abertura no COSMIC e testes de Wayland continuam pendentes.
+
+## Proposta para a v0.5.0
+
+1. Definir os serviços HomeLab desejados, seus dados persistentes e a política de exposição de portas. Expor cada serviço como opção independente com prévia e confirmação.
+2. Implementar personalizações COSMIC optativas, com comparação do estado e cópia de segurança das configurações que serão alteradas.
+3. Validar aplicação, segunda execução e recuperação em VM. Usar o Lenovo para testar as personalizações que dependem da sessão gráfica e do hardware.

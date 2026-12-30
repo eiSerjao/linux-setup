@@ -18,8 +18,11 @@ declare -A module_steps=(
 # shellcheck source=modules/demo.sh
 source "$PROJECT_DIR/modules/demo.sh"
 declare -A step_privileged=()
+declare -A step_information=()
 # shellcheck source=modules/development.sh
 source "$PROJECT_DIR/modules/development.sh"
+# shellcheck source=modules/applications.sh
+source "$PROJECT_DIR/modules/applications.sh"
 
 catalog_visit() {
     local id=$1 dependency
@@ -67,10 +70,15 @@ catalog_plan() {
         return 1
     fi
     plan_has_development=0
+    plan_has_applications=0
+    plan_has_actions=0
     for id in "${plan_steps[@]}"; do
-        if [[ ${step_privileged[$id]:-0} == 1 ]]; then
-            plan_has_development=1
-            break
+        case "$id" in
+            dev-*/*) plan_has_development=1 ;;
+            app-*/*) plan_has_applications=1 ;;
+        esac
+        if [[ ! ${step_information[$id]+existe} ]]; then
+            plan_has_actions=1
         fi
     done
 }

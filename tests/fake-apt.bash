@@ -28,11 +28,20 @@ case "$command" in
             if [[ -f $root/sources/linux-setup-dbeaver.sources ]]; then
                 printf '%s\n' 'https://dbeaver.io/debs/dbeaver-ce/Packages'
             fi
+            if [[ -f $root/sources/brave-browser-release.sources ]]; then
+                printf '%s\n' 'https://brave-browser-apt-release.s3.brave.com/dists/stable/main/binary-amd64/Packages'
+            fi
         elif [[ $last == update ]]; then
             exit "${FAKE_APT_UPDATE_STATUS:-0}"
         elif [[ " $* " == *' install '* ]]; then
-            package=${last%%=*}
-            version=${last#*=}
+            if [[ $last == /*.deb ]]; then
+                package=${last##*/}
+                package=${package%.deb}
+                version=$(cat -- "$last")
+            else
+                package=${last%%=*}
+                version=${last#*=}
+            fi
             [[ $package != "${FAKE_APT_INSTALL_FAIL:-}" ]] || exit 43
             if [[ $package == postgresql ]]; then
                 printf '%s\n' 18.6-1ubuntu1 > "$root/installed/postgresql-18"
@@ -44,6 +53,10 @@ case "$command" in
         fi
         ;;
     apt-cache)
+        if [[ " $* " == *' show '* ]]; then
+            printf 'Installed-Size: 2048\n'
+            exit 0
+        fi
         source='http://archive.ubuntu.com/ubuntu resolute/main amd64'
         case "$last" in
             git) version=2.53.0-1ubuntu1 ;;
@@ -60,6 +73,11 @@ case "$command" in
                 [[ -f $root/sources/linux-setup-dbeaver.sources ]] || exit 1
                 version=26.2.5
                 source='https://dbeaver.io/debs/dbeaver-ce'
+                ;;
+            brave-browser)
+                [[ -f $root/sources/brave-browser-release.sources ]] || exit 1
+                version=1.89.0
+                source='https://brave-browser-apt-release.s3.brave.com stable/main amd64'
                 ;;
             *) version=1.0-1 ;;
         esac

@@ -1,6 +1,6 @@
 # Requisitos
 
-O Linux Setup automatiza a configuração de um Pop!_OS 26.04 LTS com COSMIC já instalado. A formatação, o particionamento e a instalação do sistema operacional ficam fora do escopo do instalador. O alvo definitivo do perfil de desenvolvimento é o Lenovo IdeaPad Slim 3 15IRH10, Intel Core i5-13420H, arquitetura `x86_64`, em uma instalação nativa do sistema.
+O Linux Setup automatiza a configuração de um Pop!_OS 26.04 LTS com COSMIC já instalado. A formatação, o particionamento e a instalação do sistema operacional ficam fora do escopo do instalador. O alvo definitivo é o Lenovo IdeaPad Slim 3 15IRH10, Intel Core i5-13420H, `x86_64`, 16 GB DDR5, GPU Intel UHD integrada e SSD NVMe de 512 GB, em uma instalação nativa do sistema.
 
 ## Requisitos do instalador
 
@@ -17,6 +17,9 @@ O Linux Setup automatiza a configuração de um Pop!_OS 26.04 LTS com COSMIC já
 | Reprodutibilidade | O mesmo perfil gera um plano com ordem estável. Registre as versões resolvidas e fixe versões de artefatos diretos. Para pacotes dependentes do estado de um repositório, registre as versões efetivamente instaladas. |
 | Desenvolvimento | Permitir selecionar qualquer ferramenta separadamente ou montar o perfil completo. Exibir as versões registradas no gerenciador local, as instalações externas reconhecidas, as fontes oficiais e a ação prevista para cada ferramenta. |
 | Privilégios e configuração | Confirmar o plano e pedir autorização explícita para operações APT. Conservar configurações pessoais e arquivos APT existentes. Instalar somente etapas pendentes e dependências requeridas pelo APT. Manter credenciais fora dos logs e dos checkpoints. |
+| Aplicativos | Selecionar os 16 itens individualmente ou em cinco categorias. Listar método, candidato local quando conhecido, dependências e tamanho instalado do pacote ou tamanho do download, com o recorte da estimativa. |
+| Deduplicação | Reutilizar aplicativos encontrados via dpkg, Flatpak do usuário ou do sistema, Snap reconhecido ou binário disponível. Mostrar a versão se o gerenciador local a fornecer. Para um executável externo sem metadados, registrar presença sem executá-lo para descobrir a versão. |
+| Aplicações especiais | Usar somente o launcher oficial da ArtCraft e o arquivo oficial x86_64 do REAPER. Exibir instruções para DaVinci Resolve gratuito e a situação do ChatGPT Desktop quando o alvo estiver fora dos canais oficiais. |
 
 ## Fontes de desenvolvimento
 
@@ -32,6 +35,8 @@ O Linux Setup automatiza a configuração de um Pop!_OS 26.04 LTS com COSMIC já
 | DBeaver Community | `dbeaver-ce` no repositório APT de DBeaver Community. [Instalação oficial do DBeaver](https://dbeaver.io/download/?arch=x86_64&os=linux&start=) |
 
 O instalador confere a origem e a série dos candidatos selecionados. APT resolve as dependências usando as fontes e a política já configuradas no sistema. Para novas fontes de VS Code e DBeaver, o instalador confere o SHA-256 fixado da chave pública baixada e limita o uso dessa chave ao respectivo repositório com `Signed-By`. APT verifica os índices assinados e a integridade dos pacotes associados.
+
+Os métodos, as fontes e as limitações de cada item da v0.4.1 estão no [catálogo de aplicativos](applications.md).
 
 ## Validação por ambiente
 

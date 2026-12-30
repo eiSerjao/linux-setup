@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-readonly LINUX_SETUP_VERSION=0.3.0
+readonly LINUX_SETUP_VERSION=0.4.1
 PROJECT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 readonly PROJECT_DIR
 # shellcheck source=lib/environment.sh
@@ -29,9 +29,10 @@ usage() {
         '  --resume      Retomar o plano salvo' \
         '' \
         'Perfis: demo, demo-relatorio e desenvolvimento.' \
-        'Ferramentas individuais:'
+        'Categorias: produtividade, criativos, multimidia, comunicacao e utilitarios.' \
+        'Ferramentas e aplicativos individuais:'
     local id
-    for id in "${development_ids[@]}"; do
+    for id in "${development_ids[@]}" "${application_ids[@]}"; do
         printf '  %-20s %s\n' "$id" "${module_label[$id]}"
     done
     printf '%s\n' '' \
@@ -73,6 +74,10 @@ main() {
         error 'Use --resume ou --module.'
         return 2
     fi
+    if (( EUID == 0 && ! dry_run )); then
+        error 'Execute o Linux Setup com seu usuário. Autorize sudo apenas para etapas administrativas.'
+        return 1
+    fi
     if [[ -t 0 && -t 1 && -t 2 ]]; then
         ui_init "$force_text"
     elif ! (( dry_run && (resume || ${#requested[@]}) )); then
@@ -111,13 +116,13 @@ main() {
         completed_count=0
     fi
     plan_show "$dry_run" || return 1
-    if (( dry_run )); then
+    if (( dry_run || ! plan_has_actions )); then
         return 0
     fi
 
     environment_can_apply || return 1
-    if (( plan_has_development )) && [[ $architecture != x86_64 ]]; then
-        error 'O perfil de desenvolvimento desta versão requer x86_64 (amd64). Use --dry-run para revisar.'
+    if (( plan_has_development || plan_has_applications )) && [[ $architecture != x86_64 ]]; then
+        error 'Os perfis de desenvolvimento e aplicativos exigem x86_64 (amd64). Use --dry-run para revisar.'
         return 1
     fi
     if (( checkpoint_present && ! resume )); then

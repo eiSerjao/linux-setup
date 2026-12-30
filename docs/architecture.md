@@ -10,7 +10,10 @@ O instalador é uma TUI em Bash com Gum. A interface coleta as escolhas e aprese
 | `lib/` | Implementar os menus Gum e textual, o catálogo, o executor, os logs e a persistência dos checkpoints. |
 | `modules/demo.sh` | Verificar e aplicar as etapas dos módulos `demo` e `demo-relatorio`. |
 | `modules/development.sh` | Declarar 20 ferramentas selecionáveis, suas dependências, inspeção local e instalação. O perfil `desenvolvimento` agrega as ferramentas. |
+| `modules/applications.sh` | Declarar aplicativos, categorias, dependências, detecção de instalações existentes e orientações oficiais. |
 | `lib/apt.sh` | Ler o estado de dpkg e o cache APT, validar candidatos oficiais e preparar as fontes assinadas necessárias. |
+| `lib/flatpak.sh` | Inspecionar instalações locais, verificar a configuração do remoto e preparar Flathub por usuário. |
+| `lib/application-artifacts.sh` | Conferir artefatos DEB oficiais e preparar o REAPER portátil e seu atalho. |
 | `tests/` | Manter testes Bats com terminais, ambiente de teste e falhas controladas. |
 | `.github/workflows/ci.yml` | Executar ShellCheck e Bats em Ubuntu. |
 
@@ -46,3 +49,11 @@ O perfil aceita aplicação em Pop!_OS 26.04 nativo com COSMIC e arquitetura `x8
 Depois da revisão, uma segunda confirmação autoriza as operações APT. A primeira instalação pendente atualiza os índices. Uma fonte de fornecedor é preparada apenas quando uma ferramenta selecionada precisa dela e o índice da fonte ainda não está configurado. O instalador publica o arquivo Deb822 com a chave embutida sem substituir arquivos existentes. Em seguida, atualiza os índices, seleciona um candidato oficial e instala a versão resolvida sem recomendações ou remoções automáticas. A verificação pós-instalação lê a versão registrada no dpkg antes de salvar o checkpoint.
 
 O escopo de aplicação cobre pacotes e fontes APT necessários. A configuração de contas, grupos, credenciais, extensões e bancos de aplicação fica a cargo do usuário. Saídas brutas de APT ficam no terminal. O log do projeto registra o resultado, os códigos de falha e as versões detectadas.
+
+## Aplicativos
+
+As categorias expandem para IDs individuais pelo catálogo comum. Um aplicativo Flatpak novo usa o remoto do usuário. O plano inclui Flatpak e Flathub como dependências, dispensando a configuração implícita quando o aplicativo escolhido já existe por outro método. A inspeção usa o banco do dpkg, os metadados locais de Flatpak e Snap e a presença de binários. A TUI consulta a versão de um Flatpak somente quando encontra uma instalação local.
+
+Brave usa seu repositório APT estável com chave conferida e restrita ao repositório. Os pacotes DEB do ChatGPT Desktop, Obsidian e ArtCraft Launcher usam builds oficiais fixados. Antes do APT, o instalador confere SHA-256, nome, versão e arquitetura do pacote. O próprio DEB do ChatGPT configura a fonte assinada da OpenAI para atualizações conforme as regras do pacote. O REAPER é publicado em um diretório versionado no estado do usuário, com um atalho de terminal separado. Flatpak, o remoto Flathub e o REAPER rodam no escopo do usuário, exceto a instalação do próprio pacote APT `flatpak` quando necessário.
+
+DaVinci Resolve é um passo informativo. Uma seleção composta só por ele termina após a orientação, sem abrir log ou checkpoint. Se aparecer em um plano com instalações, o registro indica que a orientação foi exibida. O aplicativo exige um usuário normal para aplicar mudanças e controla `sudo` apenas na etapa administrativa confirmada.

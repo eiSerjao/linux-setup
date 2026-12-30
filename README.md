@@ -4,7 +4,9 @@ Instalador modular em Bash para configurar um **Pop!_OS 26.04 LTS com COSMIC** j
 
 ## Estado do projeto
 
-A **v0.3.0** adiciona 20 opções individuais de desenvolvimento e o perfil `desenvolvimento`, que seleciona todas elas. Os módulos `demo` e `demo-relatorio` continuam disponíveis. O alvo do perfil é o **Lenovo IdeaPad Slim 3 15IRH10**, Intel Core i5-13420H, com Pop!_OS 26.04 LTS e COSMIC nativos em `x86_64`.
+A **v0.4.1** automatiza a instalação do ChatGPT Desktop Linux Preview a partir do DEB x64 oficial da OpenAI. Dos 16 itens do catálogo, 15 têm instalação ou configuração automatizada. DaVinci Resolve gratuito permanece como orientação. O [catálogo de aplicativos](docs/applications.md) registra as fontes, as limitações no Pop!_OS com COSMIC e a instalação manual do ChatGPT.
+
+O alvo é o **Lenovo IdeaPad Slim 3 15IRH10**, Intel Core i5-13420H, Intel UHD integrada, 16 GB DDR5 (8 GB + 8 GB) e SSD NVMe de 512 GB, com Pop!_OS 26.04 LTS e COSMIC nativos em `x86_64`. As 20 ferramentas da v0.3.0 continuam disponíveis no perfil `desenvolvimento`. Os módulos `demo` e `demo-relatorio` também continuam disponíveis.
 
 | Ferramentas | IDs para seleção individual |
 | --- | --- |
@@ -24,6 +26,9 @@ bash install.sh --dry-run
 bash install.sh --dry-run --text
 bash install.sh --dry-run --module desenvolvimento
 bash install.sh --dry-run --module dev-git --module dev-psql
+bash install.sh --dry-run --module produtividade --module multimidia
+bash install.sh --dry-run --module app-chatgpt
+bash install.sh --dry-run --module app-artcraft --module app-discord
 ```
 
 Em Ubuntu no WSL, use a simulação para conferir a seleção, as versões registradas localmente e as fontes previstas. O plano pode mostrar candidatos ainda pendentes de atualização dos índices. Em um Pop!_OS compatível, `bash install.sh` abre o menu para revisão, confirmação e autorização de APT via `sudo` quando houver pacotes pendentes.
@@ -31,7 +36,7 @@ Em Ubuntu no WSL, use a simulação para conferir a seleção, as versões regis
 Com ShellCheck e Bats disponíveis, execute os mesmos comandos configurados na CI.
 
 ```bash
-shellcheck -x -a install.sh tests/fake-apt.bash
+shellcheck -x -a install.sh tests/fake-apt.bash tests/fake-apps.bash
 bats tests
 ```
 
@@ -42,7 +47,7 @@ bats tests
 3. Confira os pacotes e as versões no log. Use `dotnet --list-sdks`, `node --version`, `npm --version`, `python3 -m pip --version`, `docker compose version` e `psql --version`. Abra VS Code e DBeaver na sessão COSMIC. Rode `bash install.sh --resume` e confirme que o instalador reaproveita as ferramentas instaladas sem chamar `sudo`.
 4. Volte a um snapshot com pacotes pendentes, interrompa a rede durante a execução e confira o log e o checkpoint. Com a rede restabelecida, rode `bash install.sh --dry-run --resume` e então `bash install.sh --resume`. Se o APT indicar um `dpkg` interrompido, siga a instrução de recuperação exibida antes de retomar.
 
-A validação da instalação em VM e no Lenovo está pendente. Os testes do repositório usam um APT simulado no WSL. Consulte [as fontes usadas e os critérios de aceite](docs/requirements.md).
+A validação da instalação em VM e no Lenovo está pendente. Use o [roteiro dos aplicativos](docs/applications.md#validação-no-pop_os) para conferir o COSMIC e a retomada. Os testes do repositório simulam APT, downloads e Flatpak no WSL.
 
 ## Ambientes de validação
 
@@ -56,7 +61,8 @@ A validação da instalação em VM e no Lenovo está pendente. Os testes do rep
 
 - [Requisitos e critérios de validação](docs/requirements.md)
 - [Arquitetura do instalador e da TUI](docs/architecture.md)
-- [Roadmap e estado da v0.3](docs/roadmap.md)
+- [Roadmap e estado da v0.4](docs/roadmap.md)
+- [Catálogo, fontes e validação dos aplicativos](docs/applications.md)
 - [Checkpoints e retomada](docs/checkpoints.md)
 - [Instruções para trabalhar no repositório](AGENTS.md)
 

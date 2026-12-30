@@ -14,4 +14,4 @@ O Linux Setup configura um Pop!_OS 26.04 LTS com COSMIC já instalado. Use o [ro
 
 - Desenvolva no Ubuntu sob WSL e use comandos simulados e diretórios temporários nos testes automatizados.
 - Valide a instalação completa numa VM Pop!_OS com COSMIC, incluindo reexecução e retomada. Reserve o Lenovo IdeaPad para a instalação definitiva após a formatação e a aprovação da validação em VM.
-- Em mudanças exclusivamente documentais, revise os links, o escopo e a coerência dos contratos. Para mudanças nos scripts, rode `shellcheck -x -a install.sh tests/fake-apt.bash` e `bats tests`.
+- Em mudanças exclusivamente documentais, revise os links, o escopo e a coerência dos contratos. Para mudanças nos scripts, rode `shellcheck -x -a install.sh tests/fake-apt.bash tests/fake-apps.bash` e `bats tests`.

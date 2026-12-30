@@ -50,18 +50,6 @@ development_lts_node() {
     [[ ${1#*:} =~ ^(22|24|26)\. ]]
 }
 
-development_command_path() {
-    local path resolved
-    path=$(type -P "$1") || return 1
-    if (( wsl )); then
-        resolved=$(readlink -f -- "$path") || return 1
-        case "$resolved" in
-            /mnt/[a-z]/*|/mnt/wsl/*) return 1 ;;
-        esac
-    fi
-    printf '%s\n' "$path"
-}
-
 development_external_version() {
     local tool=$1 path=$2 real root sdk version
     real=$(readlink -f -- "$path") || return 1
@@ -149,7 +137,7 @@ development_check() {
         step_detail="versão instalada $version"
     fi
 
-    if [[ -n $command ]] && path=$(development_command_path "$command") &&
+    if [[ -n $command ]] && path=$(environment_command_path "$command") &&
         [[ $path != /usr/bin/"$command" || ( -z $version && $tool != dotnet ) ]]; then
         if record=$(development_external_version "$tool" "$path"); then
             step_detail="instalação externa, versão $record"
@@ -174,7 +162,7 @@ development_check() {
     fi
 
     if [[ $tool == npm ]] && ! apt_installed_version nodejs >/dev/null &&
-        path=$(development_command_path node) && [[ $path != /usr/bin/node ]]; then
+        path=$(environment_command_path node) && [[ $path != /usr/bin/node ]]; then
         step_detail='Node.js externo sem npm detectável. Instale o npm pelo mesmo gerenciador.'
         return 2
     fi
@@ -219,7 +207,5 @@ development_apply() {
         return 1
     fi
     printf '  APT: %s=%s\n' "$package" "$candidate"
-    sudo env DEBIAN_FRONTEND=noninteractive apt-get \
-        -o APT::Get::AllowUnauthenticated=false -o Dpkg::Options::=--force-confold \
-        install -y --no-install-recommends --no-remove "$package=$candidate"
+    apt_install_package "$package=$candidate"
 }

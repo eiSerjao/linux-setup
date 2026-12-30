@@ -49,7 +49,7 @@ run_terminal() {
     [[ $output == *"Uso:"* && $output == *"--dry-run"* && $output == *"--resume"* ]]
     run bash "$PROJECT_ROOT/install.sh" --version
     [ "$status" -eq 0 ]
-    [ "$output" = 'Linux Setup 0.3.0' ]
+    [ "$output" = 'Linux Setup 0.4.1' ]
     [ ! -e "$XDG_STATE_HOME" ]
 }
 
@@ -492,4 +492,300 @@ STUB
     [ "$status" -eq 0 ]
     grep -q $'^plano\t1$' "$APP_STATE/checkpoint.tsv"
     grep -q $'^etapa\tdemo/marcador\tconcluida$' "$APP_STATE/checkpoint.tsv"
+}
+
+setup_apps() {
+    setup_apt
+    export HOME="$BATS_TEST_TMPDIR/app-home"
+    export XDG_DATA_HOME="$HOME/.local/share"
+    mkdir -p "$HOME" "$FAKE_APT_ROOT/system-flatpak"
+    local command
+    for command in ln tar base64; do
+        ln -s "/usr/bin/$command" "$STUB_DIR/$command"
+    done
+    for command in dpkg-deb flatpak; do
+        ln -s "$PROJECT_ROOT/tests/fake-apps.bash" "$STUB_DIR/$command"
+    done
+    cat >> "$APT_TEST_HOOK" <<'FIXTURE'
+apt_vendor_file[brave]=$FAKE_APT_ROOT/sources/brave-browser-release.sources
+environment_command_path() {
+    if [[ $1 == flatpak && ! -f $FAKE_APT_ROOT/installed/flatpak ]]; then
+        return 1
+    fi
+    type -P "$1"
+}
+flatpak_installation_path() {
+    if [[ $1 == user ]]; then
+        printf '%s/flatpak\n' "$XDG_DATA_HOME"
+    else
+        printf '%s/system-flatpak\n' "$FAKE_APT_ROOT"
+    fi
+}
+download_verified() {
+    printf '%s %s\n' "$1" "$3" >> "$FAKE_APT_ROOT/downloads"
+    case "$1" in
+        *"${FAKE_DOWNLOAD_FAIL:-impossible-download-match}"*) return 44 ;;
+        *persistent.oaistatic.com/*/chatgpt_26.1218.102019_amd64.deb)
+            [[ $3 == SHA256:1b51bd484ca2c148fd7bee1f10254dce95750dc8c8853d6e8aa9c10072b6e90b ]] || return 45
+            printf '26.1218.102019\n' > "$2"
+            ;;
+        *artcraft*) printf '0.21.3-1\n' > "$2" ;;
+        *obsidian*) printf '1.16.2\n' > "$2" ;;
+        *flathub*) printf 'descritor\n' > "$2" ;;
+        *reaper*)
+            mkdir -p "$FAKE_APT_ROOT/reaper_linux_x86_64/REAPER" || return
+            printf '#!/bin/bash\nexit 0\n' > "$FAKE_APT_ROOT/reaper_linux_x86_64/REAPER/reaper" || return
+            /usr/bin/chmod +x "$FAKE_APT_ROOT/reaper_linux_x86_64/REAPER/reaper" || return
+            tar -cJf "$2" -C "$FAKE_APT_ROOT" reaper_linux_x86_64/REAPER
+            ;;
+        *) return 95 ;;
+    esac
+}
+FIXTURE
+    # GNU tar usa xz para compactar e descompactar o arquivo de teste.
+    ln -s /usr/bin/xz "$STUB_DIR/xz"
+}
+
+@test "categorias de aplicativos preservam a prévia offline e mostram tamanho e orientações" {
+    setup_apps
+    PATH="$STUB_DIR" run bash "$POP_FIXTURE" --dry-run \
+        --module produtividade --module criativos --module utilitarios
+    [ "$status" -eq 0 ]
+    [[ $output == *'app-chatgpt/instalacao [alteração prevista]'*'Linux Preview'*'Pop!_OS fora do suporte formal'* ]]
+    [[ $output == *'app-resolve/instalacao [orientação oficial]'*'32 GB RAM'* ]]
+    [[ $output == *'app-artcraft/instalacao'*'pacote ≈ 53 MiB instalado'* ]]
+    [[ $output == *'app-rclone/instalacao'*'pacote ≈ 2 MiB instalado, sem dependências'* ]]
+    [ ! -e "$XDG_STATE_HOME" ]
+    [ ! -e "$XDG_DATA_HOME" ]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+    [ ! -e "$FAKE_APT_ROOT/downloads" ]
+    [ ! -e "$FAKE_APT_ROOT/flatpak-calls" ]
+}
+
+@test "seleção manual no menu textual só exibe as referências oficiais" {
+    setup_apps
+    PATH="$STUB_DIR" run run_pop $'34\n' --text
+    [ "$status" -eq 0 ]
+    [[ $output == *'app-resolve/instalacao [orientação oficial]'* ]]
+    [[ $output != *'Executar o plano acima?'* ]]
+    [ ! -e "$XDG_STATE_HOME" ]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+}
+
+@test "comunicação via Flatpak instala somente os apps selecionados e seus pré-requisitos" {
+    setup_apps
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --module comunicacao --module app-discord
+    [ "$status" -eq 0 ]
+    grep -q 'flatpak=1.0-1' "$FAKE_APT_ROOT/calls"
+    grep -q 'remote-add --user --if-not-exists flathub' "$FAKE_APT_ROOT/flatpak-calls"
+    grep -q 'flathub app/com.discordapp.Discord/x86_64/stable' "$FAKE_APT_ROOT/flatpak-calls"
+    grep -q 'flathub app/org.telegram.desktop/x86_64/stable' "$FAKE_APT_ROOT/flatpak-calls"
+    ! grep -q 'com.obsproject.Studio' "$FAKE_APT_ROOT/flatpak-calls"
+    grep -q $'^plano\t3$' "$APP_STATE/checkpoint.tsv"
+    grep -q $'app-discord\tinstalacao\tconcluída\t0\tFlatpak 1.2.3 (user)' "$APP_STATE"/logs/*.log
+
+    local before
+    before=$(cat "$FAKE_APT_ROOT/flatpak-calls")
+    local state_before
+    state_before=$(stat -c '%i:%y:%s' "$APP_STATE/checkpoint.tsv" "$APP_STATE"/logs/*.log)
+    PATH="$STUB_DIR" run bash "$POP_FIXTURE" --dry-run --resume
+    [ "$status" -eq 0 ]
+    [ "$(cat "$FAKE_APT_ROOT/flatpak-calls")" = "$before" ]
+    [ "$(stat -c '%i:%y:%s' "$APP_STATE/checkpoint.tsv" "$APP_STATE"/logs/*.log)" = "$state_before" ]
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --resume
+    [ "$status" -eq 0 ]
+    [[ $output != *'Autoriza sudo'* ]]
+    [ "$(cat "$FAKE_APT_ROOT/flatpak-calls")" = "$before" ]
+}
+
+@test "Discord em DEB e Telegram em Flatpak de sistema são preservados sem duplicar dependências" {
+    setup_apps
+    printf '0.0.99\n' > "$FAKE_APT_ROOT/installed/discord"
+    local check_file="$FAKE_APT_ROOT/system-flatpak/app/org.telegram.desktop/x86_64/stable/active/metadata"
+    mkdir -p "${check_file%/*}"
+    touch "$check_file"
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --module comunicacao
+    [ "$status" -eq 0 ]
+    [[ $output == *'discord 0.0.99 (dpkg)'*'Flatpak 1.2.3 (system)'* ]]
+    [[ $output == *'dispensado: os aplicativos selecionados já estão instalados'* ]]
+    [[ $output != *'Autoriza sudo'* ]]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+    [ ! -e "$FAKE_APT_ROOT/flatpak-calls" ]
+    [ ! -e "$FAKE_APT_ROOT/downloads" ]
+}
+
+@test "Brave existente em Flatpak do usuário dispensa APT e troca de canal" {
+    setup_apps
+    local check_file="$XDG_DATA_HOME/flatpak/app/com.brave.Browser/x86_64/stable/active/metadata"
+    mkdir -p "${check_file%/*}"
+    touch "$check_file"
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --module app-brave
+    [ "$status" -eq 0 ]
+    [[ $output == *'Flatpak 1.2.3 (user)'* ]]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+    [ ! -e "$FAKE_APT_ROOT/downloads" ]
+}
+
+@test "Brave em APT usa apenas o repositório oficial estável" {
+    setup_apps
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --module app-brave
+    [ "$status" -eq 0 ]
+    grep -q '^URIs: https://brave-browser-apt-release.s3.brave.com$' \
+        "$FAKE_APT_ROOT/sources/brave-browser-release.sources"
+    grep -q '^Suites: stable$' "$FAKE_APT_ROOT/sources/brave-browser-release.sources"
+    grep -q '^Signed-By:$' "$FAKE_APT_ROOT/sources/brave-browser-release.sources"
+    grep -q 'brave-browser=1.89.0' "$FAKE_APT_ROOT/calls"
+}
+
+@test "falha no download do launcher mantém a etapa anterior e retomada instala somente o DEB oficial" {
+    setup_apps
+    export FAKE_DOWNLOAD_FAIL=artcraft
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --module app-libreoffice --module app-artcraft
+    [ "$status" -eq 1 ]
+    [[ $output == *'falha na aplicação (código 44)'* ]]
+    grep -q $'^etapa\tapp-libreoffice/instalacao\tconcluida$' "$APP_STATE/checkpoint.tsv"
+    grep -q $'^etapa\tapp-artcraft/instalacao\tpendente$' "$APP_STATE/checkpoint.tsv"
+
+    unset FAKE_DOWNLOAD_FAIL
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --resume
+    [ "$status" -eq 0 ]
+    [ "$(grep -c 'libreoffice=' "$FAKE_APT_ROOT/calls")" -eq 1 ]
+    grep -q 'github.com/storytold/craft-launcher/releases/download/v0.21.3/.* SHA256:' "$FAKE_APT_ROOT/downloads"
+    grep -q '/artcraft-launcher.deb$' "$FAKE_APT_ROOT/calls"
+    [ "$(cat "$FAKE_APT_ROOT/installed/artcraft-launcher")" = '0.21.3-1' ]
+}
+
+@test "DEB com arquitetura divergente falha antes de executar APT privilegiado" {
+    setup_apps
+    export FAKE_DEB_ARCH=arm64
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --module app-obsidian
+    [ "$status" -eq 1 ]
+    [[ $output == *'não corresponde ao pacote, à versão ou à arquitetura esperada'* ]]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+    grep -q $'^etapa\tapp-obsidian/instalacao\tpendente$' "$APP_STATE/checkpoint.tsv"
+}
+
+@test "REAPER instala localmente e checkpoint retoma instalação e atalho sem sudo" {
+    setup_apps
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --module app-reaper
+    [ "$status" -eq 0 ]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+    [ -x "$HOME/.local/bin/reaper" ]
+    grep -q $'^etapa\tapp-reaper/instalacao\tconcluida$' "$APP_STATE/checkpoint.tsv"
+    grep -q $'^etapa\tapp-reaper/atalho\tconcluida$' "$APP_STATE/checkpoint.tsv"
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --resume
+    [ "$status" -eq 0 ]
+    [ "$(wc -l < "$FAKE_APT_ROOT/downloads")" -eq 1 ]
+}
+
+@test "Flathub inseguro no escopo do usuário bloqueia a nova instalação sem alterar a origem" {
+    setup_apps
+    mkdir -p "$XDG_DATA_HOME/flatpak/repo"
+    local config="$XDG_DATA_HOME/flatpak/repo/config"
+    printf '%s\n' '[remote "flathub"]' 'url=https://dl.flathub.org/repo/'         'gpg-verify=false' > "$config"
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --module app-discord
+    [ "$status" -eq 1 ]
+    [[ $output == *'configuração conflitante'* ]]
+    grep -q '^gpg-verify=false$' "$config"
+    [ ! -e "$XDG_STATE_HOME" ]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+    [ ! -e "$FAKE_APT_ROOT/downloads" ]
+}
+
+@test "Flatpak já disponível permite adicionar Flathub e OBS sem pedir sudo" {
+    setup_apps
+    printf '1.16.6-1\n' > "$FAKE_APT_ROOT/installed/flatpak"
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --module app-obs
+    [ "$status" -eq 0 ]
+    [[ $output != *'Autoriza sudo'* ]]
+    grep -q 'app/com.obsproject.Studio/x86_64/stable' "$FAKE_APT_ROOT/flatpak-calls"
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+}
+
+@test "Gum oferece a categoria nova e itens informativos no mesmo plano" {
+    setup_apps
+    cat > "$STUB_DIR/gum" <<'STUB'
+#!/bin/bash
+[[ $1 == choose && $* == *'Ferramentas criativas completas:criativos'* &&
+   $* == *'ChatGPT Desktop oficial:app-chatgpt'* ]] || exit 91
+printf '%s\n' criativos app-chatgpt
+STUB
+    chmod +x "$STUB_DIR/gum"
+    PATH="$STUB_DIR" run run_terminal '' 'exec bash "$POP_FIXTURE" --dry-run'
+    [ "$status" -eq 0 ]
+    [[ $output == *'app-artcraft/instalacao'* && $output == *'app-chatgpt/instalacao [alteração prevista]'* ]]
+    [[ $output == *'app-resolve/instalacao [orientação oficial]'* ]]
+    [ ! -e "$XDG_STATE_HOME" ]
+    [ ! -e "$FAKE_APT_ROOT/downloads" ]
+}
+
+@test "ChatGPT instala o DEB oficial versionado após autorização e reaproveita a instalação" {
+    setup_apps
+    PATH="$STUB_DIR" run run_pop $'s\nn\n' --text --module app-chatgpt
+    [ "$status" -eq 0 ]
+    [[ $output == *'Autoriza sudo'*'Operação cancelada.'* ]]
+    [ ! -e "$FAKE_APT_ROOT/downloads" ]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+    [ ! -e "$XDG_STATE_HOME" ]
+
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --module app-chatgpt
+    [ "$status" -eq 0 ]
+    [[ $output == *'app-chatgpt/instalacao [concluída]'*'26.1218.102019 (dpkg)'* ]]
+    grep -q 'https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1218.102019_amd64.deb SHA256:' "$FAKE_APT_ROOT/downloads"
+    grep -q '/chatgpt.deb$' "$FAKE_APT_ROOT/calls"
+    grep -q $'^etapa\tapp-chatgpt/instalacao\tconcluida$' "$APP_STATE/checkpoint.tsv"
+
+    local apt_calls
+    apt_calls=$(cat "$FAKE_APT_ROOT/calls")
+    PATH="$STUB_DIR" run run_pop $'s\n' --text --resume
+    [ "$status" -eq 0 ]
+    [[ $output == *'app-chatgpt/instalacao [já atendida]'* ]]
+    [[ $output != *'Autoriza sudo'* ]]
+    [ "$(cat "$FAKE_APT_ROOT/calls")" = "$apt_calls" ]
+    [ "$(wc -l < "$FAKE_APT_ROOT/downloads")" -eq 1 ]
+}
+
+@test "falha de validação do ChatGPT preserva a etapa pendente e indica a instalação manual" {
+    setup_apps
+    export FAKE_DOWNLOAD_FAIL=chatgpt
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --module app-chatgpt
+    [ "$status" -eq 1 ]
+    [[ $output == *'instalação manual do ChatGPT Desktop'*'https://learn.chatgpt.com/docs/linux/linux-app'* ]]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+    grep -q $'^etapa\tapp-chatgpt/instalacao\tpendente$' "$APP_STATE/checkpoint.tsv"
+
+    unset FAKE_DOWNLOAD_FAIL
+    export FAKE_DEB_ARCH=arm64
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --resume
+    [ "$status" -eq 1 ]
+    [[ $output == *'não corresponde ao pacote, à versão ou à arquitetura esperada'*'instalação manual do ChatGPT Desktop'* ]]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+    grep -q $'^etapa\tapp-chatgpt/instalacao\tpendente$' "$APP_STATE/checkpoint.tsv"
+}
+
+@test "checkpoints de orientação da v0.4.0 revalidam o ChatGPT antes da instalação" {
+    setup_apps
+    mkdir -p -m 700 "$APP_STATE"
+    printf '%s\n' $'esquema\t1' $'plano\t3' \
+        $'ambiente\t0123456789abcdef0123456789abcdef:pop:26.04:x86_64:0' \
+        $'perfil\taplicativos' $'modulo\tapp-chatgpt' $'modulo\tapp-vlc' \
+        $'etapa\tapp-chatgpt/instalacao\tconcluida' $'etapa\tapp-vlc/instalacao\tconcluida' \
+        > "$APP_STATE/checkpoint.tsv"
+    printf '3.0.23-1\n' > "$FAKE_APT_ROOT/installed/vlc"
+    local checkpoint_before
+    checkpoint_before=$(stat -c '%i:%y:%s' "$APP_STATE/checkpoint.tsv")
+    PATH="$STUB_DIR" run bash "$POP_FIXTURE" --dry-run --resume
+    [ "$status" -eq 0 ]
+    [[ $output == *'app-chatgpt/instalacao [alteração prevista]'*'app-vlc/instalacao [já atendida]'* ]]
+    [ "$(stat -c '%i:%y:%s' "$APP_STATE/checkpoint.tsv")" = "$checkpoint_before" ]
+    [ ! -e "$APP_STATE/logs" ]
+    [ ! -e "$FAKE_APT_ROOT/calls" ]
+    [ ! -e "$FAKE_APT_ROOT/downloads" ]
+
+    PATH="$STUB_DIR" run run_pop $'s\ns\n' --text --resume
+    [ "$status" -eq 0 ]
+    grep -q '/chatgpt.deb$' "$FAKE_APT_ROOT/calls"
+    ! grep -q 'vlc=' "$FAKE_APT_ROOT/calls"
+    grep -q $'^plano\t3$' "$APP_STATE/checkpoint.tsv"
+    grep -q $'^etapa\tapp-chatgpt/instalacao\tconcluida$' "$APP_STATE/checkpoint.tsv"
 }

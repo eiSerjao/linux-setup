@@ -12,7 +12,7 @@ plan_show() {
         step_detail=
         "${step_check[$step]}" "$step" || rc=$?
         case "$rc" in
-            0) status='já atendida' ;;
+            0) status=${step_information[$step]:-já atendida} ;;
             1) status='alteração prevista' ;;
             *) status="falha na verificação (código $rc)"; verification_failed=1 ;;
         esac
@@ -60,7 +60,7 @@ execute_steps() {
             checkpoint_save "$step" || return
         fi
 
-        result='já atendida'
+        result=${step_information[$step]:-já atendida}
         case "$rc" in
             0) ;;
             1)
