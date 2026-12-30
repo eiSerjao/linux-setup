@@ -16,11 +16,17 @@
 - [x] Definir os contratos de interação, execução, simulação e checkpoints.
 - [x] Planejar a implementação da v0.2 e seus critérios de aceite.
 
-## Plano da v0.2
+## Escopo da v0.2.0
 
 1. Implementar o ponto de entrada, a verificação de ambiente e o orquestrador com um módulo de demonstração que opere em um diretório de teste.
 2. Implementar a TUI em Gum e o menu textual, com seleção pelo teclado, revisão do plano, confirmação e cancelamento em português do Brasil.
 3. Implementar `--dry-run`, o executor idempotente, os logs e a retomada. Exercitar uma falha controlada antes de concluir o plano de demonstração.
-4. Adicionar ShellCheck, testes Bats e um workflow no GitHub Actions. Rodar a suíte também no Ubuntu sob WSL e conferir manualmente os dois menus em uma VM Pop!_OS com COSMIC.
+4. Adicionar ShellCheck, testes Bats e um workflow no GitHub Actions. Exercitar a interface no Ubuntu sob WSL e reservar a homologação da instalação completa para a VM Pop!_OS com COSMIC.
 
 A v0.2 está pronta quando os dois menus selecionam o mesmo plano, a simulação deixa intactos o estado de teste e o checkpoint, duas aplicações seguidas preservam o mesmo resultado e uma falha controlada pode ser retomada. ShellCheck e Bats devem passar na CI. Os módulos de uso real entram a partir da v0.3.
+
+## Proposta para a v0.3
+
+1. Definir um perfil inicial de desenvolvimento com Git e ferramentas básicas de compilação. Registrar origem oficial e versão resolvida dos pacotes.
+2. Implementar a verificação local de cada dependência e isolar as operações de APT que exigem privilégios. Preservar simulação e retomada nas novas etapas.
+3. Cobrir falhas de pacotes e reexecução com Bats. Validar o perfil novo em uma VM Pop!_OS com COSMIC a partir de um snapshot limpo.

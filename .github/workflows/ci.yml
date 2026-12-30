@@ -1,0 +1,27 @@
+name: Verificações Bash
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  bash:
+    name: ShellCheck e Bats
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Preparar ferramentas de validação
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck bats
+      - name: Análise estática
+        run: shellcheck -x -a install.sh
+      - name: Testes automatizados
+        run: bats tests

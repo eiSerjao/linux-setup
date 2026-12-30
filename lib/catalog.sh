@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+
+# A ordem do catálogo desempata módulos sem dependências entre si.
+module_ids=(demo demo-relatorio)
+declare -A module_label=(
+    [demo]='Demonstração'
+    [demo-relatorio]='Relatório de demonstração'
+)
+declare -A module_dependencies=(
+    [demo]=''
+    [demo-relatorio]='demo'
+)
+declare -A module_steps=(
+    [demo]='demo/diretorio demo/marcador'
+    [demo-relatorio]='demo-relatorio/relatorio'
+)
+
+# shellcheck source=modules/demo.sh
+source "$PROJECT_DIR/modules/demo.sh"
+
+catalog_visit() {
+    local id=$1 dependency
+    local -a dependencies steps
+    case ${visited[$id]:-} in
+        concluido) return 0 ;;
+        visitando) error "Dependência circular em $id."; return 1 ;;
+    esac
+    if [[ ! ${module_label[$id]+existe} ]]; then
+        error "Dependência ausente no catálogo: $id."
+        return 1
+    fi
+    visited[$id]=visitando
+    read -r -a dependencies < <(printf '%s\n' "${module_dependencies[$id]}")
+    for dependency in "${dependencies[@]}"; do
+        catalog_visit "$dependency" || return
+    done
+    read -r -a steps < <(printf '%s\n' "${module_steps[$id]}")
+    plan_steps+=("${steps[@]}")
+    visited[$id]=concluido
+}
+
+catalog_plan() {
+    local id
+    local -A selected=() visited=()
+    plan_modules=()
+    plan_steps=()
+
+    for id in "$@"; do
+        if [[ ! $id =~ ^[a-z][a-z0-9-]*$ || ! ${module_label[$id]+existe} ]]; then
+            error "Módulo desconhecido: $id."
+            return 1
+        fi
+        selected[$id]=1
+    done
+
+    for id in "${module_ids[@]}"; do
+        if [[ ${selected[$id]+existe} ]]; then
+            plan_modules+=("$id")
+            catalog_visit "$id" || return
+        fi
+    done
+    if (( ! ${#plan_steps[@]} )); then
+        error 'Selecione pelo menos um módulo.'
+        return 1
+    fi
+}

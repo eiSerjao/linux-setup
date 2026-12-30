@@ -1,13 +1,13 @@
 # Requisitos
 
-O Linux Setup automatiza a configuração de um Pop!_OS 26.04 LTS com COSMIC já instalado. A formatação, o particionamento e a instalação do sistema operacional ficam fora do escopo do instalador. A Tarefa 01 da v0.1 entrega apenas documentação.
+O Linux Setup automatiza a configuração de um Pop!_OS 26.04 LTS com COSMIC já instalado. A formatação, o particionamento e a instalação do sistema operacional ficam fora do escopo do instalador. O núcleo da v0.2.0 aplica apenas os módulos de demonstração.
 
 ## Requisitos do instalador
 
 | Requisito | Critério de aceite |
 | --- | --- |
 | Bash e modularidade | `install.sh` é o ponto de entrada. Cada módulo declara as suas dependências e pode ser executado por meio do orquestrador. A seleção resolve as dependências e apresenta a ordem antes da execução. |
-| Menu interativo | É possível selecionar módulos, revisar o plano, confirmar, cancelar e retomar pelas duas interfaces. Gum é a interface principal. O menu textual abre automaticamente quando Gum está ausente e pode ser escolhido com `--text`. |
+| Menu interativo | É possível selecionar vários módulos, revisar o plano, confirmar, cancelar e retomar pelas duas interfaces. Gum é a interface principal. O menu textual abre automaticamente quando Gum está ausente e pode ser escolhido com `--text`. |
 | Acessibilidade e idioma | Menus, instruções e diagnósticos em português do Brasil. Todas as ações funcionam pelo teclado. A interface textual usa opções numeradas, texto legível em terminais estreitos e mensagens cujo sentido independe de cor, ícones ou animação. |
 | Idempotência | Executar o mesmo plano duas vezes produz o mesmo estado desejado. A segunda execução evita reinstalações e duplicação de configurações. Etapas que falharam podem ser repetidas após corrigir a causa. |
 | Simulação | `--dry-run` mostra as ações previstas usando verificações locais. A simulação envia a saída ao terminal e preserva arquivos, pacotes, serviços, logs persistentes e checkpoints. Também dispensa rede e elevação de privilégios. |

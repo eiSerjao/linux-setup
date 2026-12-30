@@ -1,10 +1,29 @@
 # Linux Setup
 
-Instalador modular planejado para configurar um **Pop!_OS 26.04 LTS com COSMIC** já instalado. A interface de terminal será escrita em Bash e Gum, em português do Brasil, com um menu textual equivalente para terminais sem Gum. [Pop!_OS na System76](https://system76.com/download-pop/)
+Instalador modular em Bash para configurar um **Pop!_OS 26.04 LTS com COSMIC** já instalado. A interface de terminal usa Gum quando disponível e oferece um menu textual. Os dois menus são em português do Brasil. [Pop!_OS na System76](https://system76.com/download-pop/)
 
 ## Estado do projeto
 
-A **v0.1** define os requisitos, a arquitetura e a retomada de instalações interrompidas. A **v0.2** implementará o instalador principal, os menus, o modo `--dry-run` e as verificações automatizadas.
+A **v0.2.0** inclui o núcleo da TUI, simulação, confirmação, logs e retomada. Os módulos `demo` e `demo-relatorio` demonstram a seleção múltipla e a resolução de dependências. A execução confirmada requer Pop!_OS 26.04 com COSMIC e grava apenas os artefatos da demonstração no diretório de estado do usuário.
+
+## Como testar
+
+```bash
+bash install.sh --help
+bash install.sh --version
+bash install.sh --dry-run
+bash install.sh --dry-run --text
+bash install.sh --dry-run --module demo --module demo-relatorio
+```
+
+Em Ubuntu no WSL, use a simulação para conferir os menus e rode os testes automatizados para exercitar a aplicação e a retomada com um ambiente Pop!_OS simulado. Em um Pop!_OS compatível, `bash install.sh` abre o menu para executar a demonstração. Após uma interrupção, use `bash install.sh --dry-run --resume` para revisar o plano salvo ou `bash install.sh --resume` para retomá-lo.
+
+Com ShellCheck e Bats disponíveis, execute os mesmos comandos configurados na CI.
+
+```bash
+shellcheck -x -a install.sh
+bats tests
+```
 
 ## Ambientes de validação
 
